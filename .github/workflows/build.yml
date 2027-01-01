@@ -195,8 +195,8 @@ jobs:
             target
           key: ${{ runner.os }}-${{ runner.arch }}-linux-rust-${{ hashFiles('Cargo.lock') }}
       - run: sudo apt-get update && sudo apt-get install -y musl-tools socat nftables python3
-      - run: cargo clippy -p zapret-core -p zapretd -p zbuild -p iolitctl -p iolit-router --all-targets --locked -- -D warnings
-      - run: cargo test -p zapret-core -p zapretd -p zbuild -p iolitctl -p iolit-router --locked
+      - run: cargo clippy -p zapret-core -p zapretd -p zbuild -p iolitctl -p iolit-router -p iolit-mobile --all-targets --locked -- -D warnings
+      - run: cargo test -p zapret-core -p zapretd -p zbuild -p iolitctl -p iolit-router -p iolit-mobile --locked
       - run: python3 -m unittest discover -s scripts/tests
       - name: Check installer in isolated root namespaces
         run: sudo sh scripts/check_linux_installer.sh

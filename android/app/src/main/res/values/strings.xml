@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Iolit</string>
+    <string name="on">Обход включён</string>
+    <string name="off">Обход выключен</string>
+    <string name="starting">Включаем обход…</string>
+    <string name="off_sub">Трафик не изменяется</string>
+    <string name="uptime_minutes">Работает %1$d мин</string>
+    <string name="uptime_hours">Работает %1$d ч %2$d мин</string>
+    <string name="foot">Android покажет значок VPN: так приложение получает доступ к трафику. Трафик не уходит на наши серверы, телеметрии нет.</string>
+    <string name="toggle">Обход блокировок</string>
+    <string name="services">Сервисы</string>
+    <string name="services_hint">Включите обход и проверьте, что открывается.</string>
+    <string name="services_ready">Проверьте, что открывается в вашей сети.</string>
+    <string name="check">Проверить</string>
+    <string name="checking">Проверяем…</string>
+    <string name="available">Доступен</string>
+    <string name="milliseconds">%1$d мс</string>
+    <string name="wrong">Видео не играет?</string>
+    <string name="wrong_hint">Попробуйте другую стратегию для YouTube, потом закройте YouTube и откройте снова.</string>
+    <string name="next">Сменить стратегию</string>
+    <string name="next_done">Теперь для YouTube: %1$s</string>
+    <string name="report">Отправить отчёт</string>
+    <string name="report_title">Отчёт Iolit</string>
+    <string name="refused">Без разрешения на VPN обход не включится. Нажмите ещё раз и разрешите подключение.</string>
+    <string name="failed">Не удалось включить обход: %1$s</string>
+    <string name="failed_tunnel">Android не создал подключение</string>
+    <string name="channel">Работа обхода</string>
+    <string name="stop">Выключить</string>
+</resources>

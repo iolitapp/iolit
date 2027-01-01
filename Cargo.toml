@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/iolit-router", "crates/iolitctl", "crates/zapret-core", "crates/zapretd", "crates/zbuild", "crates/zsetup", "src-tauri"]
+members = ["crates/iolit-router", "crates/iolit-mobile", "crates/iolitctl", "crates/zapret-core", "crates/zapretd", "crates/zbuild", "crates/zsetup", "src-tauri"]
 
 [workspace.package]
 version = "0.7.2"
