@@ -45,6 +45,9 @@ class RouterState {
   finding = $state(true);
   pending = $state<RouterCommand | null>(null);
   error = $state('');
+  // Keep view.error for the retry controls even after the banner is closed.
+  errorDismissed = $state(false);
+  noticeDismissed = $state(false);
   #started = false;
 
   get phase() {
@@ -70,6 +73,7 @@ class RouterState {
   async init() {
     if (this.#started) return;
     this.#started = true;
+    this.errorDismissed = false;
     this.finding = true;
     try {
       // Only a reload of the webview can leave us without the original promise.
@@ -102,6 +106,7 @@ class RouterState {
   async run(command: Exclude<RouterCommand, 'router_state' | 'router_discover'>, args?: Record<string, unknown>) {
     if (this.busy || this.finding) return;
     this.pending = command;
+    this.errorDismissed = false;
     this.error = '';
     this.view.error = '';
     // Installation and automatic setup run under one native lock. The
@@ -125,6 +130,7 @@ class RouterState {
         this.view = start();
       } else if (result?.phase) {
         this.view = result;
+        this.noticeDismissed = false;
         if ((command === 'router_check' || command === 'router_recheck') && result.phase === 'ready' && result.info && (result.info.ready || result.info.installed)) {
           this.host = result.info.address;
           this.suggested = false;

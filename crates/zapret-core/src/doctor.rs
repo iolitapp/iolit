@@ -155,8 +155,8 @@ fn driver(f: &Facts) -> Option<DoctorCheck> {
             "Драйвер WinDivert",
             ErrorCode::WdBusy,
             format!(
-                "Драйвер {} загружен другой программой. Закройте её или остановите WinDivert \
-                 ярлыком «Iolit — остановить WinDivert», затем включите обход.",
+                "Драйвер {} загружен другой программой. Закройте её, нажмите \
+                 «Сбросить WinDivert» и включите обход.",
                 foreign.join(", ")
             ),
         )
@@ -166,7 +166,7 @@ fn driver(f: &Facts) -> Option<DoctorCheck> {
             ErrorCode::WdDisabled,
             format!(
                 "Служба драйвера {} отключена в Windows, поэтому обход не запускается. \
-                 Нажмите ярлык «Iolit — остановить WinDivert» и включите обход.",
+                 Закройте другие программы обхода, нажмите «Сбросить WinDivert» и включите обход.",
                 disabled.join(", ")
             ),
         )
@@ -385,7 +385,7 @@ mod tests {
         let driver = find(&checks(&f), "Драйвер WinDivert").clone();
         assert!(!driver.ok);
         assert_eq!(driver.code, Some(ErrorCode::WdDisabled));
-        assert!(driver.detail.unwrap().contains("остановить WinDivert"));
+        assert!(driver.detail.unwrap().contains("Сбросить WinDivert"));
     }
 
     #[test]

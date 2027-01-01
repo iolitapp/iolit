@@ -9,6 +9,7 @@
   import ColorPicker from './ColorPicker.svelte';
   import FontPicker from './FontPicker.svelte';
   import IconCropper from './IconCropper.svelte';
+  import ProjectLinks from './ProjectLinks.svelte';
   import Mark from './Mark.svelte';
 
   let showLogs = $state(false);
@@ -215,6 +216,14 @@
           <h3 class="row-k">После перезапуска {web ? 'роутера' : 'компьютера'}</h3>
           <span class="value">Как до выключения</span>
         </div>
+        {#if !web && installed && app.appUpdate?.available}
+          <div class="row">
+            <h3 class="row-k">Iolit {app.appUpdate.available}</h3>
+            <button class="btn sm" disabled={app.busy || app.appUpdate.installing} onclick={app.updateApp}>
+              {app.appUpdate.installing ? 'Устанавливаем…' : 'Обновить приложение'}
+            </button>
+          </div>
+        {/if}
         <div class="row">
           <div>
             <h3 class="row-k">Обновления стратегий</h3>
@@ -433,12 +442,15 @@
     />
   {/if}
   <div class="bottom">
-    <footer class="about">
-      <Mark size={22} />
-      <div>
-        <p class="about-t">Iolit {app.data?.version ?? ''}</p>
-        <p class="about-d">GPLv3 · У компонентов свои лицензии.</p>
+    <footer class="project">
+      <div class="about">
+        <Mark size={22} />
+        <div>
+          <p class="about-t">Iolit {app.data?.version ?? ''}</p>
+          <p class="about-d">GPLv3 · У компонентов свои лицензии.</p>
+        </div>
       </div>
+      <ProjectLinks />
     </footer>
     <p class="privacy sub"><Icon name="lock" size={15} />Телеметрия выключена. Отчёты сохраняются по запросу.</p>
   </div>
@@ -682,6 +694,12 @@
     padding: 12px 0;
   }
 
+  .project {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+  }
   .about {
     display: flex;
     align-items: flex-start;

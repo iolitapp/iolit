@@ -8,7 +8,7 @@ what exists in ProgramData. The service key `ZapretDesktop` and the crate names
 keep the old name for now.
 
 How the repository is laid out and how to build and check it. For what the
-application does and how to use it, see the [README](../README.md).
+application does and how to use it, see the [README](../README.en.md).
 
 ## Components
 

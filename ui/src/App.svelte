@@ -9,9 +9,11 @@
   import { appearance, DEFAULT_PRIMARY } from './appearance.svelte';
   import { markUrl } from './brandMark';
   import { applyWindowIcon } from './windowIcon';
+  import Dismiss from './components/Dismiss.svelte';
   import CodeTag from './components/CodeTag.svelte';
   import Mark from './components/Mark.svelte';
-  import { splitCode } from './codes';
+  import WinDivertReset from './components/WinDivertReset.svelte';
+  import { isDriverCode, splitCode } from './codes';
   import Overview from './components/Overview.svelte';
   import Settings from './components/Settings.svelte';
   import WindowControls from './components/WindowControls.svelte';
@@ -135,18 +137,15 @@
           <div class="alert bad" role="alert">
             <Icon name="alert" size={16} />
             <p>{errorText.text}{#if errorText.code}<CodeTag code={errorText.code} />{/if}</p>
-            <button class="icon-btn" aria-label="Закрыть сообщение об ошибке" onclick={app.dismissError}>
-              <Icon name="close" size={14} />
-            </button>
+            {#if isDriverCode(errorText.code)}<WinDivertReset />{/if}
+            <Dismiss label="Закрыть сообщение об ошибке" onclick={app.dismissError} />
           </div>
         {/if}
         {#if app.page !== 'router' && app.notice}
           <div class="alert good" role="status">
             <Icon name="check" size={16} />
             <p>{app.notice}</p>
-            <button class="icon-btn" aria-label="Закрыть уведомление" onclick={() => (app.notice = '')}>
-              <Icon name="close" size={14} />
-            </button>
+            <Dismiss onclick={() => (app.notice = '')} />
           </div>
         {/if}
 

@@ -281,7 +281,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--g); outline
 }
 .alert > svg { margin-top: 2px; }
 .alert p { flex: 1; line-height: 1.5; overflow-wrap: anywhere; }
-.alert .icon-btn { width: 24px; height: 24px; color: var(--text-2); }
+.alert .icon-btn { flex: none; margin-left: auto; width: 24px; height: 24px; color: var(--text-2); }
 .alert.bad > svg { color: var(--red); }
 .alert.good > svg { color: var(--ok); }
 .alert.warn > svg { color: var(--amber); }

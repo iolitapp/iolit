@@ -1,7 +1,9 @@
 <script lang="ts">
   import Icon from '../Icon.svelte';
+  import Dismiss from './Dismiss.svelte';
   import CodeTag from './CodeTag.svelte';
-  import { splitCode } from '../codes';
+  import WinDivertReset from './WinDivertReset.svelte';
+  import { isDriverCode, splitCode } from '../codes';
   import { app, bundleLine, formatClock, plural } from '../store.svelte';
   import Details from './Details.svelte';
   import Power from './Power.svelte';
@@ -12,6 +14,7 @@
   const service = $derived(app.service);
   const activeStrategy = $derived(app.data?.strategies.find((s) => s.id === service?.strategy));
   const op = $derived(app.operation);
+  const warnings = $derived(app.visibleWarnings);
 
   /** The check button's icon turns while a check runs and finishes its
    *  current turn when the check ends, so it never jumps back. */
@@ -82,7 +85,7 @@
   <Power />
 
   <div class="home-main">
-    {#if app.running && broken.length}
+    {#if app.running && broken.length && !app.dismissed.health}
       <div class="alert warn" role="status">
         <Icon name="info" size={16} />
         <p>
@@ -94,9 +97,10 @@
         <button class="btn sm primary" disabled={app.busy} onclick={app.repairStrategy}>
           <Icon name="wand" size={16} />Починить
         </button>
+        <Dismiss onclick={() => (app.dismissed.health = true)} />
       </div>
     {/if}
-    {#if app.installed && app.appUpdate?.available}
+    {#if app.installed && app.appUpdate?.available && !app.dismissed.update}
       <div class="alert good" role="status">
         <Icon name="download" size={16} />
         <p>
@@ -110,6 +114,7 @@
         <button class="btn sm primary" disabled={app.busy || app.appUpdate.installing} onclick={app.updateApp}>
           <Icon name="refresh" size={16} />Обновить
         </button>
+        <Dismiss onclick={() => (app.dismissed.update = true)} />
       </div>
     {/if}
 
@@ -141,11 +146,12 @@
         </div>
       {/if}
       {#if op && !op.busy && (op.error || op.notice || op.winner)}
+        {@const failure = op.error ? splitCode(op.error) : null}
         {@const chosen = app.data?.strategies.find((s) => s.id === op.winner)}
         <div class="alert {op.error ? 'bad' : 'good'}" role="status">
           <Icon name={op.error ? 'alert' : 'check'} size={16} />
           <p>
-            {#if op.error}{@const failure = splitCode(op.error)}{failure.text}{#if failure.code}<CodeTag code={failure.code} />{/if}{/if}
+            {#if failure}{failure.text}{#if failure.code}<CodeTag code={failure.code} />{/if}{/if}
             {#if op.notice}{op.notice}{/if}
             {#if op.winner === 'composite'}
               Включена стратегия, собранная по сервисам ({chosen?.description ?? 'у каждого сервиса своя'}): она дважды
@@ -154,6 +160,8 @@
               Выбрана и включена стратегия {chosen?.name ?? op.winner}: она дважды прошла проверки.
             {/if}
           </p>
+          {#if isDriverCode(failure?.code)}<WinDivertReset />{/if}
+          <Dismiss onclick={() => (app.dismissed.operation = true)} />
         </div>
       {/if}
 
@@ -181,7 +189,7 @@
 
       <p class="sub check-scope">YouTube: проверяется главная страница по HTTPS. Воспроизведение видео не проверяется.</p>
 
-      {#if dnsWarning}
+      {#if dnsWarning && !app.dismissed.dns}
         <div class="alert warn dns-hint">
           <Icon name="info" size={16} />
           {#if secureDns?.supported && !secureDns.enabled}
@@ -205,6 +213,7 @@
               через HTTPS».
             </p>
           {/if}
+          <Dismiss onclick={() => (app.dismissed.dns = true)} />
         </div>
       {/if}
     </section>
@@ -250,10 +259,14 @@
       <Details />
     </details>
 
-    {#if service?.warnings.length}
+    {#if warnings.length}
       <ul class="warnings">
-        {#each service.warnings as warning}
-          <li class="alert warn"><Icon name="alert" size={16} /><p>{warning}</p></li>
+        {#each warnings as warning}
+          <li class="alert warn">
+            <Icon name="alert" size={16} />
+            <p>{warning}</p>
+            <Dismiss onclick={() => app.dismissed.warnings.push(warning)} />
+          </li>
         {/each}
       </ul>
     {/if}

@@ -221,7 +221,7 @@ fn driver_failure(e: &anyhow::Error) -> Option<anyhow::Error> {
         .trim();
     let message = format!(
         "Драйвер WinDivert не запускается, поэтому ни одна стратегия не заработает ({line}). \
-         Нажмите ярлык «Iolit — остановить WinDivert» и запустите подбор снова."
+         Закройте другие программы обхода. В разделе «Подробности» нажмите «Сбросить WinDivert» и повторите подбор."
     );
     Some(if line.contains("disabled") {
         zapret_core::codes::coded(zapret_core::ErrorCode::WdDisabled, message).into()

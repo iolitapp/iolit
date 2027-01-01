@@ -273,7 +273,7 @@ jobs:
             echo "Linux: установка из архива, .deb, .rpm и AppImage обновляется кнопкой «Обновить» на главном экране. С версии старее 0.5.6 обновитесь один раз вручную."
             echo
             if [ "$INCLUDE_MAC" = true ]; then
-              echo "**macOS Apple Silicon** — скачайте **$mac_app**, распакуйте и перенесите Iolit в «Программы». Нужна macOS 13 или новее. Инструкция есть в [README](https://github.com/$GITHUB_REPOSITORY/blob/v$version/README.ru.md#macos)."
+              echo "**macOS Apple Silicon** — скачайте **$mac_app**, распакуйте и перенесите Iolit в «Программы». Нужна macOS 13 или новее. Инструкция есть в [README](https://github.com/$GITHUB_REPOSITORY/blob/v$version/README.md#macos)."
               echo
             fi
             echo "Для роутера откройте вкладку **Роутер** в приложении на компьютере. Поддерживаются проверки OpenWrt и экспериментальный режим Entware на ARM64 и ARMv7. Для Keenetic и Netcraze нужны установленный Entware и доступ root по SSH. Прошивка остаётся прежней."

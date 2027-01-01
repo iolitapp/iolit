@@ -9,3 +9,7 @@ export function splitCode(message: string): { text: string; code?: ErrorCode } {
   if (!found) return { text: message };
   return { text: message.replace(MARK, ''), code: found[1] as ErrorCode };
 }
+
+export function isDriverCode(code?: ErrorCode) {
+  return code === 'WD-DISABLED' || code === 'WD-BUSY';
+}

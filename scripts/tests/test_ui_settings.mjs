@@ -12,6 +12,7 @@ const outDir = await fs.mkdtemp(path.join(root, 'work/.settings-ui-'));
 try {
   const entry = path.join(outDir, 'entry.js');
   await fs.writeFile(entry, `
+    export { default as Overview } from '../../ui/src/components/Overview.svelte';
     export { default as Settings } from '../../ui/src/components/Settings.svelte';
     export { app } from '../../ui/src/store.svelte.ts';
     export { windowScale } from '../../ui/src/windowScale.ts';
@@ -29,7 +30,7 @@ try {
   });
   const bundle = pathToFileURL(path.join(outDir, 'test.mjs')).href;
   const { markSvg, markUrl, animateMark } = await import(bundle);
-  const { Settings, app, windowScale, primaryTokens, contrast } = await import(bundle);
+  const { Overview, Settings, app, windowScale, primaryTokens, contrast } = await import(bundle);
   // Check both aspect ratios from the desktop captures and a narrow window.
   for (const [width, height, expected] of [
     [720, 560, 1], [1200, 720, 1], [1454, 1022, 1454 / 1200],
@@ -60,6 +61,52 @@ try {
   app.data.service.secure_dns.supported = true;
   assert.match(html(), /aria-label="Защищённый DNS" aria-checked="false"/);
   console.log('Settings toggles, domains and disclosures: OK');
+
+  app.data.strategies = [];
+  app.data.service.running = true;
+  app.data.service.warnings = ['nfqws завершился: exit status: 0', 'Второе предупреждение'];
+  app.data.health = { broken: ['discord'], checked_at: 10 };
+  app.data.operation = { busy: false, notice: 'Исходная настройка сохранена.', results: [{ id: 'youtube', ok: true, warning: 'DNS' }] };
+  app.data.app = { available: '0.7.2' };
+  const home = () => render(Overview).body.replace(/<!--.*?-->/gs, '');
+  const banners = home();
+  const projectSections = (settings, overview) => [
+    settings.match(/<footer[^]*?<\/footer>/)?.[0],
+    overview.match(/<section aria-labelledby="report-title"[^]*?<\/section>/)?.[0],
+  ];
+  for (const section of projectSections(desktop, banners)) {
+    assert.ok(section);
+    const links = [...section.matchAll(/<a [^>]+>/g)].map(match => match[0]);
+    assert.equal(links.length, 2);
+    assert.ok(links[0].includes('href="https://github.com/iolitapp/iolit"'));
+    assert.ok(links[1].includes('href="https://t.me/iolitdev"'));
+    for (const link of links) assert.match(link, /target="_blank" rel="noopener noreferrer"/);
+  }
+  // In the desktop webview, navigation belongs to the system browser.
+  globalThis.window = { __TAURI_INTERNALS__: {}, addEventListener() {} };
+  try {
+    const native = await import(bundle + '?tauri');
+    native.app.data = app.data;
+    for (const section of projectSections(render(native.Settings).body, render(native.Overview).body)) {
+      assert.match(section, /<button [^>]*title="GitHub · iolitapp\/iolit"/);
+      assert.match(section, /<button [^>]*title="Telegram · @iolitdev"/);
+      assert.doesNotMatch(section, /<a /);
+    }
+  } finally {
+    delete globalThis.window;
+  }
+  console.log('Project links in Settings and Report: OK');
+  assert.match(banners, /nfqws завершился/);
+  assert.match(banners, /Исходная настройка сохранена/);
+  assert.equal(banners.match(/aria-label="Закрыть уведомление"/g)?.length, 6);
+  app.dismissed.warnings.push(app.data.service.warnings[0]);
+  app.dismissed.operation = app.dismissed.update = true;
+  const after = home();
+  assert.doesNotMatch(after, /nfqws завершился|Исходная настройка сохранена|Вышла новая версия/);
+  assert.match(after, /Второе предупреждение/);
+  assert.match(after, /Мешает DNS/);
+  assert.match(html(), /Обновить приложение/);
+  console.log('Overview notifications and update access: OK');
 
   const colors = [...desktop.matchAll(/aria-label="(Цвет фона|Основной цвет|Цвет акцента): (#[0-9A-F]{6})"/g)];
   assert.deepEqual(colors.map(match => match[1]), ['Цвет фона', 'Основной цвет', 'Цвет акцента']);

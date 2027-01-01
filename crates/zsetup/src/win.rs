@@ -359,7 +359,7 @@ fn install(bytes: &[u8], after: After) -> Result<()> {
             |notes| {
                 register_uninstall(&paths, &record)?;
                 if let Err(e) = create_shortcuts(&paths) {
-                    notes.push(format!("ярлыки не созданы: {e:#}"));
+                    notes.push(format!("не удалось создать некоторые ярлыки: {e:#}"));
                 }
                 Ok(())
             },
@@ -683,22 +683,24 @@ impl Paths {
             .flat_map(|name| [self.programs.join(name), self.desktop.join(name)])
             .collect()
     }
-    fn shortcuts(&self) -> [Shortcut; 3] {
+    fn shortcuts(&self) -> [Shortcut; 4] {
         let app = |link| Shortcut {
             link,
             target: self.app(),
             arguments: "",
             description: "Управление локальным обходом DPI",
         };
+        let stop = |link| Shortcut {
+            link,
+            target: self.uninstaller(),
+            arguments: "--stop-windivert",
+            description: "Сбросить WinDivert и остановить все процессы winws и winws2",
+        };
         [
             app(self.programs.join(SHORTCUT)),
+            stop(self.programs.join(STOP_SHORTCUT)),
             app(self.desktop.join(SHORTCUT)),
-            Shortcut {
-                link: self.programs.join(STOP_SHORTCUT),
-                target: self.uninstaller(),
-                arguments: "--stop-windivert",
-                description: "Остановить WinDivert и winws одной кнопкой",
-            },
+            stop(self.desktop.join(STOP_SHORTCUT)),
         ]
     }
 }
@@ -1276,25 +1278,30 @@ fn create_shortcuts(paths: &Paths) -> Result<()> {
     let folder = HSTRING::from(paths.install.as_os_str());
     unsafe {
         let initialized = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
-        let result = (|| -> ::windows::core::Result<()> {
-            for shortcut in paths.shortcuts() {
-                let shell_link: IShellLinkW =
-                    CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
-                shell_link.SetPath(&HSTRING::from(shortcut.target.as_os_str()))?;
-                shell_link.SetArguments(&HSTRING::from(shortcut.arguments))?;
-                shell_link.SetWorkingDirectory(&folder)?;
-                shell_link.SetIconLocation(&icon, 0)?;
-                shell_link.SetDescription(&HSTRING::from(shortcut.description))?;
-                shell_link
-                    .cast::<IPersistFile>()?
-                    .Save(&HSTRING::from(shortcut.link.as_os_str()), true)?;
+        let save = |shortcut: &Shortcut| -> ::windows::core::Result<()> {
+            let shell_link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+            shell_link.SetPath(&HSTRING::from(shortcut.target.as_os_str()))?;
+            shell_link.SetArguments(&HSTRING::from(shortcut.arguments))?;
+            shell_link.SetWorkingDirectory(&folder)?;
+            shell_link.SetIconLocation(&icon, 0)?;
+            shell_link.SetDescription(&HSTRING::from(shortcut.description))?;
+            shell_link
+                .cast::<IPersistFile>()?
+                .Save(&HSTRING::from(shortcut.link.as_os_str()), true)
+        };
+        // One locked link must not prevent creating the others.
+        let mut errors = Vec::new();
+        for shortcut in paths.shortcuts() {
+            if let Err(e) = save(&shortcut) {
+                errors.push(format!("{}: {e}", shortcut.link.display()));
             }
-            Ok(())
-        })();
+        }
         if initialized {
             CoUninitialize();
         }
-        result?;
+        if !errors.is_empty() {
+            bail!("{}", errors.join("\n"));
+        }
     }
     Ok(())
 }

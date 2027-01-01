@@ -2,7 +2,9 @@
   // What used to be the «Проверка» page beyond the service list: the system
   // check (Doctor), what the engine can do and the full report.
   import { native } from '../api';
+  import WinDivertReset from './WinDivertReset.svelte';
   import CodeTag from './CodeTag.svelte';
+  import ProjectLinks from './ProjectLinks.svelte';
   import Icon from '../Icon.svelte';
   import { app } from '../store.svelte';
 
@@ -43,6 +45,12 @@
     {:else if app.doctorRan}
       <p class="empty">Служба не вернула ни одной проверки.</p>
     {/if}
+    {#if app.canResetDriver}
+      <div class="section-h recovery">
+        <p class="sub">Сброс остановит WinDivert и в других программах.</p>
+        <WinDivertReset />
+      </div>
+    {/if}
   </section>
 
   {#if capRows.length && app.installed}
@@ -65,14 +73,17 @@
   {/if}
 
   <section aria-labelledby="report-title">
-    <div class="section-h">
+    <div class="section-h report">
       <div>
         <h3 class="h3" id="report-title">Отчёт</h3>
         <p class="sub">Всё для поиска поломки в одном файле. IP-адреса и ваши домены в нём скрыты.</p>
       </div>
-      <button class="btn sm" disabled={!native} onclick={app.exportReport}>
-        <Icon name="download" size={16} />Сохранить отчёт
-      </button>
+      <div class="actions">
+        <button class="btn sm" disabled={!native} onclick={app.exportReport}>
+          <Icon name="download" size={16} />Сохранить отчёт
+        </button>
+        <ProjectLinks compact />
+      </div>
     </div>
   </section>
 
@@ -94,6 +105,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
+  }
+  .report {
+    flex-wrap: wrap;
+  }
+  .report > :first-child {
+    flex: 1 1 250px;
+  }
+  .recovery {
+    margin-top: 12px;
   }
   .h3 {
     font-size: 15px;
