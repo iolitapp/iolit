@@ -85,18 +85,31 @@ jobs:
             cargo test -p zapret-core --locked --test service_ipc -- --ignored --test-threads=1
             if ($LASTEXITCODE -ne 0) { throw 'Service integration test failed' }
           }
+          $driverLinkName = 'Iolit — остановить WinDivert.lnk'
           function Test-DriverLinks([string]$InstallDir) {
-            $shell = New-Object -ComObject WScript.Shell
+            # Read the installed Unicode file in place. WScript.Shell.CreateShortcut
+            # can return a new empty shortcut when it cannot read the name.
+            $shell = New-Object -ComObject Shell.Application
             foreach ($place in 'CommonPrograms', 'CommonDesktopDirectory') {
-              $path = Join-Path ([Environment]::GetFolderPath($place)) 'Iolit — остановить WinDivert.lnk'
+              $dir = [Environment]::GetFolderPath($place)
+              $path = Join-Path $dir $driverLinkName
               if (!$InstallDir) {
                 if (Test-Path -LiteralPath $path) { throw "Shortcut left behind: $path" }
                 continue
               }
-              if (!(Test-Path -LiteralPath $path)) { throw "Missing shortcut: $path" }
-              $link = $shell.CreateShortcut($path)
-              if ($link.TargetPath -ne (Join-Path $InstallDir 'uninstall.exe') -or $link.Arguments -ne '--stop-windivert') {
-                throw "Incorrect WinDivert shortcut: $path"
+              if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing shortcut: $path" }
+              $directory = $shell.NameSpace($dir)
+              if (!$directory) { throw "Windows Shell could not open directory: $dir" }
+              $item = $directory.ParseName($driverLinkName)
+              if (!$item -or !$item.IsLink) { throw "Windows Shell could not read shortcut: $path" }
+              $link = $item.GetLink
+              if (!$link) { throw "Windows Shell could not load shortcut: $path" }
+              $expected = Join-Path $InstallDir 'uninstall.exe'
+              if (!(Test-Path -LiteralPath $expected -PathType Leaf)) { throw "Missing helper: $expected" }
+              $target = [Environment]::ExpandEnvironmentVariables([string]$link.Path)
+              $arguments = $link.Arguments
+              if ($target -ne $expected -or $arguments -cne '--stop-windivert') {
+                throw "Incorrect WinDivert shortcut: $path. Got target='$target' arguments='$arguments'. Expected target='$expected' arguments='--stop-windivert'."
               }
             }
           }
@@ -109,10 +122,11 @@ jobs:
           # The test loaded WinDivert from our folder: the driver keeps
           # WinDivert64.sys busy, as on the first tester's PC.
           Invoke-Setup $setup '--quiet'
+          Test-DriverLinks $folder
           Test-Service
           # The path the service takes for an app update: backup, replace,
           # start; no signed-in user here, so the window is not reopened.
-          Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Iolit — остановить WinDivert.lnk')
+          Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) $driverLinkName)
           Invoke-Setup $setup '--update'
           Test-DriverLinks $folder
           Test-Service
@@ -143,6 +157,7 @@ jobs:
           if (Test-Path (Join-Path $folder 'zapret-desktop.exe')) { throw 'The old installation was copied to the new folder' }
           if (-not (Test-Path (Join-Path $env:ProgramData 'ZapretDesktop'))) { throw 'The old installation did not keep ProgramData\ZapretDesktop' }
           Invoke-Setup (Join-Path $old 'uninstall.exe') '--uninstall --quiet'
+          Test-DriverLinks
           if (Test-Path (Join-Path $old 'zapret-desktop.exe')) { throw 'App still present in the old folder after uninstall' }
           # 1060 above is the expected result; the runner would otherwise end
           # the step with sc.exe's exit code.
