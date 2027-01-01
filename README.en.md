@@ -28,6 +28,13 @@ its own optional [local proxy](#telegram-proxy). The interface is in Russian.
   <img src="docs/assets/main-window.png" width="920" alt="Iolit home screen with the bypass switch, service checks and quick settings">
 </p>
 
+## What's new in 0.7.2
+
+- **Windows.** For `WD-BUSY` or `WD-DISABLED`, close other bypass apps, click «Сбросить WinDivert» in Iolit and confirm the reset. Then turn bypass back on.
+- **Shortcuts.** Updates restore the “Iolit — остановить WinDivert” shortcut in the Start menu and on the desktop.
+- **Notifications.** Click the × on the right to dismiss check results and error messages.
+- **Links.** GitHub and Telegram are now available in Settings and next to the button for saving a report.
+
 ## What's new in 0.7.1
 
 Iolit now downloads application updates, strategies and router builds from [iolitapp/iolit](https://github.com/iolitapp/iolit). If an older version cannot find the update, download the [latest installer](https://github.com/iolitapp/iolit/releases/latest) for your platform.
