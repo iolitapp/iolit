@@ -1,5 +1,6 @@
 import { save } from '@tauri-apps/plugin-dialog';
-import { api, native, web, type Command } from './api';
+import { isDriverCode, splitCode } from './codes';
+import { api, native, tauri, web, type Command } from './api';
 import type { BundleStatus, DoctorCheck, DoctorResult, Snapshot } from './types';
 
 export type Page = 'overview' | 'settings' | 'router';
@@ -8,7 +9,7 @@ export type Page = 'overview' | 'settings' | 'router';
 const RECONNECT_GRACE_MS = 10_000;
 
 /** Command currently waiting for the service, used to word the busy state. */
-type Pending = 'enable' | 'disable' | 'strategy' | 'youtube' | 'auto' | 'install' | 'diagnose' | 'select' | 'cancel' | 'doctor' | 'dns' | 'update' | 'telegram' | null;
+type Pending = 'enable' | 'disable' | 'strategy' | 'youtube' | 'auto' | 'install' | 'diagnose' | 'select' | 'cancel' | 'doctor' | 'dns' | 'update' | 'telegram' | 'windivert' | null;
 
 class AppState {
   page = $state<Page>('overview');
@@ -42,6 +43,8 @@ class AppState {
   /** When this window saw the last check finish; the service does not report it. */
   checkedAt = $state<Date | null>(null);
   #refreshing = false;
+  // The daemon keeps the last selection error in every snapshot until the next run.
+  #resolvedDriverError = $state('');
   /** The service stopped answering moments ago; it is probably restarting. */
   reconnecting = $state(false);
   #lostAt: number | null = null;
@@ -50,7 +53,8 @@ class AppState {
     return this.data?.service;
   }
   get operation() {
-    return this.data?.operation;
+    const op = this.data?.operation;
+    return op?.error && op.error === this.#resolvedDriverError ? { ...op, error: null } : op;
   }
   get bundle() {
     return this.data?.bundle;
@@ -77,6 +81,7 @@ class AppState {
       else this.#lostAt = null;
       this.reconnecting = this.#lostAt !== null && Date.now() - this.#lostAt < RECONNECT_GRACE_MS;
       if (this.reconnecting) return;
+      if (next.operation.busy || next.operation.error !== this.#resolvedDriverError) this.#resolvedDriverError = '';
       this.data = next;
       if (wasBusy && !this.data.operation.busy && this.data.operation.results.length) this.checkedAt = new Date();
     } catch (e) {
@@ -88,6 +93,7 @@ class AppState {
   };
 
   async #run(command: Command, args: Record<string, unknown> | undefined, pending: Pending) {
+    if (pending === 'diagnose' || pending === 'select') this.#resolvedDriverError = '';
     this.pending = pending;
     this.error = '';
     this.notice = '';
@@ -234,6 +240,31 @@ class AppState {
       this.error = String(e);
     } finally {
       this.domainBusy = false;
+    }
+  };
+
+  get canResetDriver() {
+    return tauri && this.installed && this.service?.platform === 'windows';
+  }
+
+  resetDriver = async () => {
+    if (!this.canResetDriver || this.busy) return;
+    this.pending = 'windivert';
+    try {
+      if (!(await api<boolean>('reset_windivert'))) return;
+      const failure = this.operation?.error;
+      if (failure && isDriverCode(splitCode(failure).code)) this.#resolvedDriverError = failure;
+      this.error = '';
+      this.notice = 'WinDivert сброшен. Включите обход или запустите подбор стратегии заново.';
+      this.doctorChecks = [];
+      this.doctorRan = false;
+      await this.refresh();
+      await this.checkDoctor();
+    } catch (e) {
+      this.notice = '';
+      this.error = String(e);
+    } finally {
+      this.pending = null;
     }
   };
 

@@ -1,6 +1,8 @@
 //! Unprivileged desktop shell: one daemon request per action, plus native dialogs.
 mod report;
 mod router;
+#[cfg(windows)]
+mod windivert;
 pub use iolit_router::answer_askpass as answer_router_askpass;
 #[cfg(target_os = "linux")]
 mod self_update;
@@ -194,6 +196,22 @@ async fn export_report(path: PathBuf) -> ApiResult<()> {
 }
 
 #[tauri::command]
+async fn reset_windivert(window: tauri::WebviewWindow) -> ApiResult<bool> {
+    #[cfg(windows)]
+    {
+        let owner = window.hwnd().map_err(msg)?.0 as isize;
+        tokio::task::spawn_blocking(move || windivert::reset(owner))
+            .await
+            .map_err(msg)?
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        Err("Сброс WinDivert доступен только в Windows.".into())
+    }
+}
+
+#[tauri::command]
 async fn install_service(app: tauri::AppHandle) -> ApiResult<()> {
     #[cfg(target_os = "macos")]
     {
@@ -281,6 +299,7 @@ pub fn run() {
             logs,
             report,
             install_service,
+            reset_windivert,
             export_report,
             router::router_discover,
             router::router_state,

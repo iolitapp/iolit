@@ -85,9 +85,25 @@ jobs:
             cargo test -p zapret-core --locked --test service_ipc -- --ignored --test-threads=1
             if ($LASTEXITCODE -ne 0) { throw 'Service integration test failed' }
           }
+          function Test-DriverLinks([string]$InstallDir) {
+            $shell = New-Object -ComObject WScript.Shell
+            foreach ($place in 'CommonPrograms', 'CommonDesktopDirectory') {
+              $path = Join-Path ([Environment]::GetFolderPath($place)) 'Iolit — остановить WinDivert.lnk'
+              if (!$InstallDir) {
+                if (Test-Path -LiteralPath $path) { throw "Shortcut left behind: $path" }
+                continue
+              }
+              if (!(Test-Path -LiteralPath $path)) { throw "Missing shortcut: $path" }
+              $link = $shell.CreateShortcut($path)
+              if ($link.TargetPath -ne (Join-Path $InstallDir 'uninstall.exe') -or $link.Arguments -ne '--stop-windivert') {
+                throw "Incorrect WinDivert shortcut: $path"
+              }
+            }
+          }
           $setup = (Resolve-Path outputs/Iolit-Setup.exe).Path
           $folder = Join-Path $env:ProgramFiles 'Iolit'
           Invoke-Setup $setup '--quiet'
+          Test-DriverLinks $folder
           Test-Service
           if (-not (Test-Path (Join-Path $env:ProgramData 'Iolit'))) { throw 'No data folder ProgramData\Iolit' }
           # The test loaded WinDivert from our folder: the driver keeps
@@ -96,7 +112,9 @@ jobs:
           Test-Service
           # The path the service takes for an app update: backup, replace,
           # start; no signed-in user here, so the window is not reopened.
+          Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Iolit — остановить WinDivert.lnk')
           Invoke-Setup $setup '--update'
+          Test-DriverLinks $folder
           Test-Service
           if (Test-Path (Join-Path $folder '.previous')) { throw 'Backup left after a successful update' }
           # The one-button stop ends winws and unloads and unregisters WinDivert.
@@ -109,6 +127,7 @@ jobs:
             Start-Sleep -Milliseconds 500
           }
           if (Get-Service ZapretDesktop -ErrorAction SilentlyContinue) { throw 'Service still registered after uninstall' }
+          Test-DriverLinks
           if (Test-Path (Join-Path $folder 'zapret-desktop.exe')) { throw 'App still present after uninstall' }
           sc.exe query WinDivert | Out-Null
           if ($LASTEXITCODE -ne 1060) { throw "Our WinDivert driver service is still registered ($LASTEXITCODE)" }
@@ -118,6 +137,7 @@ jobs:
           New-Item -ItemType Directory -Force (Join-Path $old 'runtime') | Out-Null
           Set-Content (Join-Path $old 'install.json') '{"version":"0.3.0","files":[]}'
           Invoke-Setup $setup '--update'
+          Test-DriverLinks $old
           Test-Service
           if (-not (Test-Path (Join-Path $old 'zapret-desktop.exe'))) { throw 'The old installation was not updated in its folder' }
           if (Test-Path (Join-Path $folder 'zapret-desktop.exe')) { throw 'The old installation was copied to the new folder' }

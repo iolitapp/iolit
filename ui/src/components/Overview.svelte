@@ -1,7 +1,8 @@
 <script lang="ts">
   import Icon from '../Icon.svelte';
   import CodeTag from './CodeTag.svelte';
-  import { splitCode } from '../codes';
+  import WinDivertReset from './WinDivertReset.svelte';
+  import { isDriverCode, splitCode } from '../codes';
   import { app, bundleLine, formatClock, plural } from '../store.svelte';
   import Details from './Details.svelte';
   import Power from './Power.svelte';
@@ -141,11 +142,12 @@
         </div>
       {/if}
       {#if op && !op.busy && (op.error || op.notice || op.winner)}
+        {@const failure = op.error ? splitCode(op.error) : null}
         {@const chosen = app.data?.strategies.find((s) => s.id === op.winner)}
         <div class="alert {op.error ? 'bad' : 'good'}" role="status">
           <Icon name={op.error ? 'alert' : 'check'} size={16} />
           <p>
-            {#if op.error}{@const failure = splitCode(op.error)}{failure.text}{#if failure.code}<CodeTag code={failure.code} />{/if}{/if}
+            {#if failure}{failure.text}{#if failure.code}<CodeTag code={failure.code} />{/if}{/if}
             {#if op.notice}{op.notice}{/if}
             {#if op.winner === 'composite'}
               Включена стратегия, собранная по сервисам ({chosen?.description ?? 'у каждого сервиса своя'}): она дважды
@@ -154,6 +156,7 @@
               Выбрана и включена стратегия {chosen?.name ?? op.winner}: она дважды прошла проверки.
             {/if}
           </p>
+          {#if isDriverCode(failure?.code)}<WinDivertReset />{/if}
         </div>
       {/if}
 

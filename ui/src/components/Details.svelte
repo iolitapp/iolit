@@ -2,6 +2,7 @@
   // What used to be the «Проверка» page beyond the service list: the system
   // check (Doctor), what the engine can do and the full report.
   import { native } from '../api';
+  import WinDivertReset from './WinDivertReset.svelte';
   import CodeTag from './CodeTag.svelte';
   import Icon from '../Icon.svelte';
   import { app } from '../store.svelte';
@@ -42,6 +43,12 @@
       </dl>
     {:else if app.doctorRan}
       <p class="empty">Служба не вернула ни одной проверки.</p>
+    {/if}
+    {#if app.canResetDriver}
+      <div class="section-h recovery">
+        <p class="sub">Сброс остановит WinDivert и в других программах.</p>
+        <WinDivertReset />
+      </div>
     {/if}
   </section>
 
@@ -94,6 +101,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
+  }
+  .recovery {
+    margin-top: 12px;
   }
   .h3 {
     font-size: 15px;

@@ -18,8 +18,8 @@ list every value it has.
 | `SVC-DOWN` | «Служба не найдена», or an error that the service does not answer | The app cannot reach the Iolit service: it is not installed, not running, or (Linux) your user is not in the `iolit` group | Restart the computer. If that does not help, install the latest version over it. On Linux, run `install.sh` again and log out and in. |
 | `ENGINE-DOWN` | Doctor, «Движок» | The bypass is on, but the packet engine (winws or nfqws) has stopped | Turn the bypass off and on. If it stops again, check for `WD-BUSY` or `BYPASS-CONFLICT` and send the report. |
 | `ENGINE-FILES` | Doctor, «Файлы движка» | The engine program or the strategy files are missing; on Windows an antivirus often removes them | Add the Iolit folder to the antivirus exclusions and install the app again (on a router, the archive). |
-| `WD-BUSY` | Doctor, «Драйвер WinDivert» | The WinDivert driver is loaded by another program, usually an old zapret or GoodbyeDPI | Close that program, press the «Iolit — остановить WinDivert» shortcut and turn the bypass on. If that does not help, use "Restart" (not "Shut down": fast startup keeps the driver). |
-| `WD-DISABLED` | Doctor, «Драйвер WinDivert»; selection | The WinDivert driver service is set to "Disabled" in Windows, usually by a cleaner or another zapret's removal script, so no strategy can start | Iolit re-enables a driver from its own folder by itself. For another program's driver, press the «Iolit — остановить WinDivert» shortcut and turn the bypass on: WinDivert registers the driver again. |
+| `WD-BUSY` | Doctor, «Драйвер WinDivert» | The WinDivert driver is loaded by another program, usually an old zapret or GoodbyeDPI | Close other bypass tools, [reset WinDivert](#windivert) and turn the bypass on again. |
+| `WD-DISABLED` | Doctor, «Драйвер WinDivert»; selection | The WinDivert driver service is set to "Disabled" in Windows, usually by a cleaner or another zapret's removal script, so no strategy can start | Close other bypass tools, [reset WinDivert](#windivert) and turn the bypass on again. |
 | `BYPASS-CONFLICT` | Doctor, «Другие программы обхода» | Another bypass program is running; two of them break each other | Close or remove the other program. |
 | `DNS-BLOCKED` | Doctor, «DNS» | The system DNS does not resolve YouTube; the provider usually blocks or fakes the address, and the bypass cannot fix that | Windows 11: turn on secure DNS in «Настройки». Other systems: secure DNS in the browser, or in the connection settings or systemd-resolved; on a router, in OpenWrt. |
 | `DNS-SECURE` | Doctor, «DNS» | Secure DNS is on, but addresses still do not resolve | Turn secure DNS off in «Настройки» and on again; it picks the first provider that answers. |
@@ -58,3 +58,23 @@ Some problems are not errors the app can detect, so they have no code:
 - Adding a code: add the variant to `ErrorCode` (with its `serde(rename)`),
   to `ErrorCode::as_str` and to the test list in `codes.rs`, regenerate the
   contracts, and add a row here and in ERRORS.ru.md.
+
+## WinDivert
+
+For `WD-BUSY` or `WD-DISABLED`, close other bypass tools. Click **«Сбросить WinDivert»**
+next to the error or under **Главная → Подробности → Система**. Confirm the reset,
+approve the Windows prompt and turn the bypass on or run strategy selection again.
+
+A reset ends all `winws.exe` and `winws2.exe` processes, including those started by
+other programs, and removes the `WinDivert` and `WinDivert14` services. The driver
+registers again on next use. Iolit and its settings stay in place.
+
+**On 0.7.1**, look for «Iolit — остановить WinDivert» in Start. If the shortcut is
+missing, press **Win+R** and run the entire command including `--stop-windivert`.
+
+```text
+"%ProgramFiles%\Iolit\uninstall.exe" --stop-windivert
+```
+
+For legacy installations replace `Iolit` with `Zapret Desktop`. If the file is missing,
+reinstall Iolit over the current version. If the driver is still busy, restart Windows.

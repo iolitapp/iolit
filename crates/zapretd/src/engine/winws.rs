@@ -245,9 +245,8 @@ mod driver {
                 return Err(coded(
                     ErrorCode::WdDisabled,
                     format!(
-                        "Служба драйвера {name} отключена в Windows, и драйвер принадлежит \
-                         другой программе. Нажмите ярлык «Iolit — остановить WinDivert» и \
-                         включите обход."
+                        "Служба {name} другой программы отключена в Windows. Закройте другие программы обхода, \
+                         нажмите «Сбросить WinDivert» и включите обход."
                     ),
                 )
                 .into());
@@ -281,7 +280,7 @@ mod driver {
                     ErrorCode::WdDisabled,
                     format!(
                         "Служба драйвера {name} отключена в Windows, а включить её не удалось \
-                         ({}). Нажмите ярлык «Iolit — остановить WinDivert» и включите обход.",
+                         ({}). Нажмите «Сбросить WinDivert» и включите обход.",
                         std::io::Error::last_os_error()
                     ),
                 )

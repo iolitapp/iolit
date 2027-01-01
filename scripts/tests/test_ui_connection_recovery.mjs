@@ -11,20 +11,31 @@ await fs.mkdir(path.join(root, 'work'), { recursive: true });
 const dir = await fs.mkdtemp(path.join(root, 'work/.connection-test-'));
 try {
   const source = await fs.readFile(path.join(root, 'ui/src/store.svelte.ts'), 'utf8');
-  const js = ts.transpileModule(source, {
+  const transpile = (text) => ts.transpileModule(text, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).outputText
+  }).outputText;
+  const js = transpile(source)
+    .replace("'./codes'", "'./codes.mjs'")
     .replace(/from ['"]\.\/api['"]/g, "from './api.mjs'")
     .replace(/from ['"]@tauri-apps\/plugin-dialog['"]/g, "from './dialog.mjs'");
+  const codes = await fs.readFile(path.join(root, 'ui/src/codes.ts'), 'utf8');
+  await fs.writeFile(path.join(dir, 'codes.mjs'), transpile(codes));
   const compiled = compileModule(js, { filename: 'store.svelte.js', generate: 'client' });
   await fs.writeFile(path.join(dir, 'store.mjs'), compiled.js.code);
   await fs.writeFile(path.join(dir, 'dialog.mjs'), 'export const save = async () => null;');
   await fs.writeFile(path.join(dir, 'api.mjs'), `
-    export const native = true, web = true;
+    export const native = true;
+    export let tauri = false, web = true;
+    export function useDesktop() { tauri = true; web = false; }
     export const mock = { error: null, reply: { service: { installed: true }, operation: { busy: false, results: [] } } };
-    export async function api() { if (mock.error) throw mock.error; return mock.reply; }
+    export async function api(command) {
+      if (mock.error) throw mock.error;
+      if (command === 'reset_windivert') { mock.resets++; return mock.result; }
+      if (command === 'doctor') return { checks: [{ name: 'WinDivert', ok: true }] };
+      return mock.reply;
+    }
   `);
-  const { mock } = await import(pathToFileURL(path.join(dir, 'api.mjs')).href);
+  const { mock, useDesktop } = await import(pathToFileURL(path.join(dir, 'api.mjs')).href);
   const { app } = await import(pathToFileURL(path.join(dir, 'store.mjs')).href);
   mock.error = 'Router unavailable';
   await app.refresh();
@@ -86,6 +97,51 @@ try {
   } finally {
     Date.now = realNow;
   }
+  mock.resets = 0;
+  const failure = 'Служба отключена. [WD-DISABLED]';
+  mock.reply = { service: { installed: true, platform: 'windows' }, operation: { busy: false, results: [], error: failure } };
+  await app.refresh();
+  await app.resetDriver();
+  assert.equal(mock.resets, 0, 'router cannot reset a driver');
+  useDesktop();
+  for (const platform of ['macos', 'linux']) {
+    app.data.service.platform = platform;
+    await app.resetDriver();
+    assert.equal(mock.resets, 0);
+  }
+  app.data.service.platform = 'windows';
+  app.error = failure;
+  mock.result = false;
+  await app.resetDriver();
+  assert.equal(mock.resets, 1);
+  assert.equal(app.visibleError, failure);
+  assert.equal(app.operation.error, failure);
+  assert.equal(app.doctorRan, false);
+  mock.error = 'Helper missing';
+  await app.resetDriver();
+  assert.equal(app.visibleError, 'Helper missing');
+  assert.equal(app.busy, false);
+  mock.error = null;
+  mock.result = true;
+  await Promise.all([app.resetDriver(), app.resetDriver()]);
+  assert.equal(mock.resets, 2, 'only one concurrent request');
+  await app.refresh();
+  assert.equal(app.visibleError, '');
+  assert.equal(app.operation.error, null);
+  assert.match(app.notice, /WinDivert/);
+  assert.equal(app.doctorChecks[0].ok, true);
+  assert.equal(app.busy, false);
+  await app.selectStrategy();
+  assert.equal(app.operation.error, failure, 'a new failure with the same code stays visible');
+  mock.reply.operation.error = 'Driver in use [WD-BUSY]';
+  await app.refresh();
+  await app.resetDriver();
+  assert.equal(app.operation.error, null);
+  mock.reply.operation.error = 'DNS failure [DNS-SECURE]';
+  await app.refresh();
+  await app.resetDriver();
+  assert.equal(app.operation.error, mock.reply.operation.error);
+  console.log('WinDivert recovery: OK');
   console.log('Connection recovery and action-error preservation: OK');
 } finally {
   await fs.rm(dir, { recursive: true, force: true });

@@ -226,8 +226,8 @@ Routers use the strategies included in their installation package.
   desktop, and an entry in "Apps".
 - The **Iolit** service, which starts with Windows. Its settings live in
   `C:\ProgramData\Iolit`.
-- The **WinDivert** driver, loaded while the bypass is on. If you need to stop
-  everything at once, use the «Iolit — остановить WinDivert» shortcut.
+- The **WinDivert** driver, loaded while the bypass is on. Reset it from
+  «Подробности» → «Система» or use the «Iolit — остановить WinDivert» shortcut in Start or on the desktop.
 - The system DNS changes only if you turn on secure DNS yourself. Turn it off
   and your previous settings come back.
 - `127.0.0.1:1443` opens only while the Telegram proxy is on.
@@ -240,7 +240,7 @@ Routers use the strategies included in their installation package.
 | Entware login fails | | Check that Entware is running and use the SSH port and root password for Entware. |
 | Compatibility check stopped | | Expand the results. Include the model, OS version, architecture and error text in an issue. Omit passwords, panel URLs and keys. |
 | «Служба не найдена» (service not found) | `SVC-DOWN` | On Linux, check `systemctl status iolit`. On Windows, restart the computer. If that does not help, install the latest version over it and send us the report. |
-| Doctor says another program holds WinDivert | `WD-BUSY` | Usually an old zapret or GoodbyeDPI. Close it, press the «Iolit — остановить WinDivert» shortcut and turn the bypass on again. If that does not help, restart the computer. Use "Restart", not "Shut down": after a shutdown, fast startup keeps the driver in memory. |
+| WinDivert is in use or disabled in Windows | `WD-BUSY`, `WD-DISABLED` | Close other bypass tools and click «Сбросить WinDivert» next to the error. This ends all winws and winws2 processes. Approve the Windows prompt and turn the bypass on again. [Missing button or shortcut](docs/ERRORS.md#windivert) |
 | A check fails with a DNS error | `DNS-BLOCKED` | Your provider hides the real address, and the bypass cannot fix that. Turn on secure DNS from the hint or in «Настройки» (settings). |
 | The YouTube site opens but video does not play | | In «Настройки» try another «Режим видео YouTube» (YouTube video mode), then restart the browser. |
 | Discord voice does not work | | The current strategy does not cover UDP. Press «Подобрать стратегию». |

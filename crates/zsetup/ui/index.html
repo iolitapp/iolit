@@ -281,6 +281,7 @@ const copy = {
     failure: 'Не удалось удалить Iolit',
   },
   stop: {
+    confirm: ['Сбросить WinDivert?', 'Закройте другие программы обхода. Все процессы winws и winws2 завершатся, включая запущенные другими программами. Службы WinDivert и WinDivert14 будут удалены. Iolit останется установлен.'],
     work: ['Остановка WinDivert', 'Завершаем работу движка.'],
     success: ['WinDivert остановлен', 'Обход можно снова включить в приложении.'],
     failure: 'Не удалось остановить WinDivert',
@@ -346,10 +347,10 @@ function start() {
   send('start');
 }
 
-function confirmRemoval() {
+function confirmAction() {
   state('confirm', ...copy.confirm);
   const cancel = button('Отмена', 'ghost', () => send('close'));
-  $('actions').replaceChildren(cancel, button('Удалить', 'danger', start));
+  $('actions').replaceChildren(cancel, button(setup.mode === 'stop' ? 'Сбросить' : 'Удалить', 'danger', start));
   cancel.focus();
 }
 
@@ -421,7 +422,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !running) send('close');
 });
 
-if (copy.confirm) confirmRemoval(); else start();
+if (copy.confirm) confirmAction(); else start();
 </script>
 </body>
 </html>
