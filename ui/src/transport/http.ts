@@ -13,6 +13,7 @@ const NO_ACCESS = 'Нет доступа. На роутере выполните
 const DESKTOP_ONLY: Partial<Record<Command, string>> = {
   reset_windivert: 'Сброс WinDivert доступен только в приложении для Windows.',
   install_service: 'Службу на роутер ставит install.sh из архива для OpenWrt.',
+  open_project_link: 'Ссылки проекта открываются в браузере.',
   open_telegram: 'Прокси для Telegram на роутере пока не поддерживается.',
   export_report: 'Отчёт с роутера сохраняется кнопкой в браузере.',
 };

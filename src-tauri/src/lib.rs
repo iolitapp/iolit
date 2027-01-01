@@ -143,6 +143,30 @@ async fn open_telegram() -> ApiResult<()> {
         .telegram
         .own_link()
         .ok_or("Сначала включите прокси для Telegram")?;
+    open_system_link(
+        link,
+        "Telegram не открылся. Скопируйте ссылку и откройте её в Telegram вручную.",
+    )
+    .await
+}
+
+#[tauri::command]
+async fn open_project_link(url: String) -> ApiResult<()> {
+    // The webview can request only these public destinations, never a custom protocol.
+    if !matches!(
+        url.as_str(),
+        "https://github.com/iolitapp/iolit" | "https://t.me/iolitdev"
+    ) {
+        return Err("Неизвестная ссылка проекта.".into());
+    }
+    open_system_link(
+        &url,
+        &format!("Не удалось открыть ссылку. Откройте в браузере {url}"),
+    )
+    .await
+}
+
+async fn open_system_link(link: &str, failure: &str) -> ApiResult<()> {
     #[cfg(windows)]
     let mut command = {
         let mut command = tokio::process::Command::new("rundll32.exe");
@@ -154,15 +178,13 @@ async fn open_telegram() -> ApiResult<()> {
     #[cfg(target_os = "linux")]
     let mut command = tokio::process::Command::new("xdg-open");
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-    return Err("Открытие Telegram на этой платформе недоступно".into());
-    let status = command.arg(link).status().await.map_err(msg)?;
-    if !status.success() {
-        return Err(
-            "Telegram не открылся. Скопируйте ссылку и откройте её в Telegram вручную.".into(),
-        );
+    return Err(failure.into());
+    match command.arg(link).status().await {
+        Ok(status) if status.success() => Ok(()),
+        _ => Err(failure.into()),
     }
-    Ok(())
 }
+
 #[tauri::command]
 async fn remove_domain(domain: String) -> ApiResult<()> {
     request_command(DaemonCommand::RemoveDomain { domain })
@@ -294,6 +316,7 @@ pub fn run() {
             set_secure_dns,
             set_telegram_proxy,
             open_telegram,
+            open_project_link,
             domains,
             doctor,
             logs,

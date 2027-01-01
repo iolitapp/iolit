@@ -4,6 +4,7 @@
   import { native } from '../api';
   import WinDivertReset from './WinDivertReset.svelte';
   import CodeTag from './CodeTag.svelte';
+  import ProjectLinks from './ProjectLinks.svelte';
   import Icon from '../Icon.svelte';
   import { app } from '../store.svelte';
 
@@ -72,14 +73,17 @@
   {/if}
 
   <section aria-labelledby="report-title">
-    <div class="section-h">
+    <div class="section-h report">
       <div>
         <h3 class="h3" id="report-title">Отчёт</h3>
         <p class="sub">Всё для поиска поломки в одном файле. IP-адреса и ваши домены в нём скрыты.</p>
       </div>
-      <button class="btn sm" disabled={!native} onclick={app.exportReport}>
-        <Icon name="download" size={16} />Сохранить отчёт
-      </button>
+      <div class="actions">
+        <button class="btn sm" disabled={!native} onclick={app.exportReport}>
+          <Icon name="download" size={16} />Сохранить отчёт
+        </button>
+        <ProjectLinks compact />
+      </div>
     </div>
   </section>
 
@@ -101,6 +105,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
+  }
+  .report {
+    flex-wrap: wrap;
+  }
+  .report > :first-child {
+    flex: 1 1 250px;
   }
   .recovery {
     margin-top: 12px;

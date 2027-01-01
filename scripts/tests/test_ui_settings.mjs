@@ -70,6 +70,32 @@ try {
   app.data.app = { available: '0.7.2' };
   const home = () => render(Overview).body.replace(/<!--.*?-->/gs, '');
   const banners = home();
+  const projectSections = (settings, overview) => [
+    settings.match(/<footer[^]*?<\/footer>/)?.[0],
+    overview.match(/<section aria-labelledby="report-title"[^]*?<\/section>/)?.[0],
+  ];
+  for (const section of projectSections(desktop, banners)) {
+    assert.ok(section);
+    const links = [...section.matchAll(/<a [^>]+>/g)].map(match => match[0]);
+    assert.equal(links.length, 2);
+    assert.ok(links[0].includes('href="https://github.com/iolitapp/iolit"'));
+    assert.ok(links[1].includes('href="https://t.me/iolitdev"'));
+    for (const link of links) assert.match(link, /target="_blank" rel="noopener noreferrer"/);
+  }
+  // In the desktop webview, navigation belongs to the system browser.
+  globalThis.window = { __TAURI_INTERNALS__: {}, addEventListener() {} };
+  try {
+    const native = await import(bundle + '?tauri');
+    native.app.data = app.data;
+    for (const section of projectSections(render(native.Settings).body, render(native.Overview).body)) {
+      assert.match(section, /<button [^>]*title="GitHub · iolitapp\/iolit"/);
+      assert.match(section, /<button [^>]*title="Telegram · @iolitdev"/);
+      assert.doesNotMatch(section, /<a /);
+    }
+  } finally {
+    delete globalThis.window;
+  }
+  console.log('Project links in Settings and Report: OK');
   assert.match(banners, /nfqws завершился/);
   assert.match(banners, /Исходная настройка сохранена/);
   assert.equal(banners.match(/aria-label="Закрыть уведомление"/g)?.length, 6);
