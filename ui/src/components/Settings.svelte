@@ -215,6 +215,14 @@
           <h3 class="row-k">После перезапуска {web ? 'роутера' : 'компьютера'}</h3>
           <span class="value">Как до выключения</span>
         </div>
+        {#if !web && installed && app.appUpdate?.available}
+          <div class="row">
+            <h3 class="row-k">Iolit {app.appUpdate.available}</h3>
+            <button class="btn sm" disabled={app.busy || app.appUpdate.installing} onclick={app.updateApp}>
+              {app.appUpdate.installing ? 'Устанавливаем…' : 'Обновить приложение'}
+            </button>
+          </div>
+        {/if}
         <div class="row">
           <div>
             <h3 class="row-k">Обновления стратегий</h3>

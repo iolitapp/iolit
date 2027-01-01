@@ -19,8 +19,15 @@ try {
   }).outputText.replace("'./router-api'", "'./api.mjs'");
   await write('state.mjs', compileModule(js, { filename: 'router.svelte.js', generate: 'client' }).js.code);
   await write('api.mjs', 'export const requests = []; export const routerCall = cmd => new Promise(resolve => requests.push({cmd, resolve}));');
-  for (const [file, name] of [['Icon.svelte', 'icon.mjs'], ['components/RouterWizard.svelte', 'wizard.mjs']]) {
-    const code = (await source(file)).replace("'../Icon.svelte'", "'./icon.mjs'").replace("'../router.svelte'", "'./state.mjs'");
+  for (const [file, name] of [
+    ['Icon.svelte', 'icon.mjs'],
+    ['components/Dismiss.svelte', 'dismiss.mjs'],
+    ['components/RouterWizard.svelte', 'wizard.mjs'],
+  ]) {
+    const code = (await source(file))
+      .replace("'../Icon.svelte'", "'./icon.mjs'")
+      .replace("'./Dismiss.svelte'", "'./dismiss.mjs'")
+      .replace("'../router.svelte'", "'./state.mjs'");
     await write(name, compile(code, { filename: file, generate: 'server' }).js.code);
   }
 
@@ -106,10 +113,15 @@ try {
   assert.equal(requests.length, 0);
   firstInstall.resolve({ phase: 'installed', error: 'Доступ к интернету прерван', info: { ...info, installed: '0.6.3' } });
   await automatic;
+  assert.match(html(), /Доступ к интернету прерван/);
+  assert.match(html(), /aria-label="Закрыть сообщение об ошибке"/);
+  router.errorDismissed = true;
+  assert.doesNotMatch(html(), /Доступ к интернету прерван/);
   assert.match(html(), /Повторить настройку/);
   assert.doesNotMatch(html(), /Переустановить Iolit/);
   router.view = { phase: 'ready', info };
   const install = router.run('router_install');
+  assert.equal(router.errorDismissed, false);
   await router.init();
   await router.run('router_install');
   assert.equal(requests.length, 1);
@@ -122,6 +134,10 @@ try {
   answer('router_setup', { phase: 'done', info, setup: { changed: false, enabled: false } });
   await setup;
   assert.match(html(), /Обход остался выключен/);
+  router.view.setup.notice = 'Исходная настройка сохранена.';
+  assert.match(html(), /Исходная настройка сохранена/);
+  router.noticeDismissed = true;
+  assert.doesNotMatch(html(), /Исходная настройка сохранена/);
   router.view.setup.enabled = true;
   assert.match(html(), /Обход остался включён/);
   router.view = { phase: 'ready', info: { ...info, installed: '0.6.3' } };

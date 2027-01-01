@@ -40,6 +40,12 @@ try {
   mock.error = 'Router unavailable';
   await app.refresh();
   assert.equal(app.visibleError, 'Router unavailable');
+  app.dismissError();
+  await app.refresh();
+  assert.equal(app.visibleError, '', 'the same connection failure stays dismissed');
+  mock.error = 'Network changed';
+  await app.refresh();
+  assert.equal(app.visibleError, 'Network changed');
   mock.error = null;
   await app.refresh();
   assert.equal(app.visibleError, '', 'successful polling must remove stale connection error');
@@ -141,6 +147,48 @@ try {
   await app.refresh();
   await app.resetDriver();
   assert.equal(app.operation.error, mock.reply.operation.error);
+  const warning = 'nfqws завершился: exit status: 0';
+  const notice = 'Все проверенные соединения доступны без обхода. Исходная настройка сохранена.';
+  mock.reply = {
+    service: { installed: true, running: true, warnings: [warning, 'Other'], secure_dns: { enabled: false } },
+    operation: { busy: false, notice, results: [{ id: 'youtube', ok: true, warning: 'DNS' }] },
+    health: { checked_at: 1, broken: ['discord'] },
+    app: { available: '0.7.2', installing: false },
+  };
+  await app.refresh();
+  app.dismissed.warnings.push(warning);
+  app.dismissed.operation = app.dismissed.dns = app.dismissed.health = app.dismissed.update = true;
+  app.page = 'settings';
+  mock.reply = structuredClone(mock.reply);
+  mock.reply.health.checked_at++;
+  mock.reply.operation.results[0].latency_ms = 25;
+  mock.reply.service.warnings.reverse();
+  await app.refresh();
+  app.page = 'overview';
+  assert.deepEqual([...app.visibleWarnings], ['Other']);
+  assert.equal(app.operation.notice, null);
+  assert.equal(app.operation.results.length, 1);
+  assert.equal(app.data.operation.notice, notice);
+  assert.ok(app.dismissed.dns && app.dismissed.health && app.dismissed.update);
+
+  mock.reply = structuredClone(mock.reply);
+  mock.reply.service.warnings = [];
+  mock.reply.health.broken = ['youtube'];
+  mock.reply.app.available = '0.7.3';
+  mock.reply.operation.winner = 'composite';
+  await app.refresh();
+  assert.equal(app.operation.winner, 'composite');
+  assert.equal(app.dismissed.health, false);
+  assert.equal(app.dismissed.update, false);
+  assert.equal(app.dismissed.dns, true);
+  mock.reply = structuredClone(mock.reply);
+  mock.reply.service.warnings.push(warning);
+  app.dismissed.operation = true;
+  await app.selectStrategy();
+  assert.deepEqual([...app.visibleWarnings], [warning], 'a recurring warning is a new event');
+  assert.equal(app.operation.winner, 'composite', 'another selection may have the same outcome');
+  assert.equal(app.dismissed.dns, false);
+  console.log('Notification dismissal, refresh and recurrence: OK');
   console.log('WinDivert recovery: OK');
   console.log('Connection recovery and action-error preservation: OK');
 } finally {

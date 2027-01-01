@@ -11,6 +11,12 @@ const RECONNECT_GRACE_MS = 10_000;
 /** Command currently waiting for the service, used to word the busy state. */
 type Pending = 'enable' | 'disable' | 'strategy' | 'youtube' | 'auto' | 'install' | 'diagnose' | 'select' | 'cancel' | 'doctor' | 'dns' | 'update' | 'telegram' | 'windivert' | null;
 
+function dnsHintKey({ service, operation }: Snapshot) {
+  const { enabled, supported } = service.secure_dns;
+  const warnings = operation.results.filter(r => r.ok && r.warning).map(r => [r.id, r.warning]);
+  return JSON.stringify([service.platform, enabled, supported, warnings]);
+}
+
 class AppState {
   page = $state<Page>('overview');
   settingsTarget = $state<'domains' | null>(null);
@@ -23,12 +29,17 @@ class AppState {
   loaded = $state(false);
   error = $state('');
   connectionError = $state('');
+  #dismissedConnection = '';
   get visibleError() {
     return this.connectionError || this.error;
   }
   dismissError = () => {
-    this.error = '';
-    this.connectionError = '';
+    if (this.connectionError) {
+      this.#dismissedConnection = this.connectionError;
+      this.connectionError = '';
+    } else {
+      this.error = '';
+    }
   };
   notice = $state('');
   pending = $state<Pending>(null);
@@ -43,8 +54,43 @@ class AppState {
   /** When this window saw the last check finish; the service does not report it. */
   checkedAt = $state<Date | null>(null);
   #refreshing = false;
-  // The daemon keeps the last selection error in every snapshot until the next run.
-  #resolvedDriverError = $state('');
+  // These belong to the window, not the page: navigating back must not replay a banner.
+  dismissed = $state({ operation: false, dns: false, health: false, update: false, warnings: [] as string[] });
+
+  get visibleWarnings() {
+    return this.service?.warnings.filter(warning => !this.dismissed.warnings.includes(warning)) ?? [];
+  }
+
+  #newCheck() {
+    this.dismissed.operation = false;
+    this.dismissed.dns = false;
+  }
+
+  // Snapshots arrive every two seconds. Only a new event should undo a dismissal.
+  #syncDismissals(next: Snapshot) {
+    const prev = this.data;
+    if (!prev) return;
+    const hidden = this.dismissed;
+    const op = next.operation;
+    if (op.busy && !prev.operation.busy) this.#newCheck();
+    if (op.error !== prev.operation.error || op.notice !== prev.operation.notice || op.winner !== prev.operation.winner) {
+      hidden.operation = false;
+    }
+    if (hidden.dns && dnsHintKey(next) !== dnsHintKey(prev)) hidden.dns = false;
+    if (hidden.health && (!next.service.running || JSON.stringify(next.health.broken) !== JSON.stringify(prev.health.broken))) {
+      hidden.health = false;
+    }
+    if (hidden.update && (
+      !next.service.installed || next.app.available !== prev.app.available ||
+      next.app.installing !== prev.app.installing || next.app.error !== prev.app.error
+    )) {
+      hidden.update = false;
+    }
+    if (hidden.warnings.length) {
+      hidden.warnings = hidden.warnings.filter(warning => next.service.warnings.includes(warning));
+    }
+  }
+
   /** The service stopped answering moments ago; it is probably restarting. */
   reconnecting = $state(false);
   #lostAt: number | null = null;
@@ -54,7 +100,7 @@ class AppState {
   }
   get operation() {
     const op = this.data?.operation;
-    return op?.error && op.error === this.#resolvedDriverError ? { ...op, error: null } : op;
+    return op && this.dismissed.operation ? { ...op, error: null, notice: null, winner: null } : op;
   }
   get bundle() {
     return this.data?.bundle;
@@ -75,17 +121,20 @@ class AppState {
     try {
       const wasBusy = !!this.data?.operation.busy;
       const next = await api<Snapshot>('snapshot');
-      this.connectionError = '';
+      this.connectionError = this.#dismissedConnection = '';
       // A restart takes a few seconds: do not offer to install the service meanwhile.
       if (this.installed && !next.service.installed) this.#lostAt ??= Date.now();
       else this.#lostAt = null;
       this.reconnecting = this.#lostAt !== null && Date.now() - this.#lostAt < RECONNECT_GRACE_MS;
       if (this.reconnecting) return;
-      if (next.operation.busy || next.operation.error !== this.#resolvedDriverError) this.#resolvedDriverError = '';
+      this.#syncDismissals(next);
       this.data = next;
       if (wasBusy && !this.data.operation.busy && this.data.operation.results.length) this.checkedAt = new Date();
     } catch (e) {
-      this.connectionError = String(e);
+      if (this.#dismissedConnection !== String(e)) {
+        this.#dismissedConnection = '';
+        this.connectionError = String(e);
+      }
     } finally {
       this.#refreshing = false;
       this.loaded = true;
@@ -93,12 +142,12 @@ class AppState {
   };
 
   async #run(command: Command, args: Record<string, unknown> | undefined, pending: Pending) {
-    if (pending === 'diagnose' || pending === 'select') this.#resolvedDriverError = '';
     this.pending = pending;
     this.error = '';
     this.notice = '';
     try {
       await api(command, args);
+      if (pending === 'diagnose' || pending === 'select') this.#newCheck();
       await this.refresh();
       return true;
     } catch (e) {
@@ -161,6 +210,7 @@ class AppState {
     // Check again right away, keeping the notice: YouTube should turn green.
     try {
       await api('diagnose');
+      this.#newCheck();
       await this.refresh();
     } catch (e) {
       this.error = String(e);
@@ -253,7 +303,7 @@ class AppState {
     try {
       if (!(await api<boolean>('reset_windivert'))) return;
       const failure = this.operation?.error;
-      if (failure && isDriverCode(splitCode(failure).code)) this.#resolvedDriverError = failure;
+      if (failure && isDriverCode(splitCode(failure).code)) this.dismissed.operation = true;
       this.error = '';
       this.notice = 'WinDivert сброшен. Включите обход или запустите подбор стратегии заново.';
       this.doctorChecks = [];

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import Dismiss from './Dismiss.svelte';
   import Icon from '../Icon.svelte';
   import { router } from '../router.svelte';
 
@@ -72,8 +73,12 @@
 
   <div class="page-columns">
     <div class="panel">
-      {#if error}
-        <div class="alert bad" role="alert"><Icon name="alert" size={16} /><p>{error}</p></div>
+      {#if error && !router.errorDismissed}
+        <div class="alert bad" role="alert">
+          <Icon name="alert" size={16} />
+          <p>{error}</p>
+          <Dismiss label="Закрыть сообщение об ошибке" onclick={() => (router.errorDismissed = true)} />
+        </div>
       {/if}
 
       {#if phase === 'removed'}
@@ -219,7 +224,12 @@
           {phase === 'installed' ? (info?.update ? `Iolit обновлён до ${info.installed}` : 'Iolit установлен') : unchanged ? (view.setup?.enabled ? 'Обход остался включён' : 'Обход остался выключен') : 'Обход включён'}
         </h2>
         {#if phase === 'done' && view.setup?.notice}
-          <p class="sub">{view.setup.notice}</p>
+          {#if !router.noticeDismissed}
+            <div class="alert good" role="status">
+              <p>{view.setup.notice}</p>
+              <Dismiss onclick={() => (router.noticeDismissed = true)} />
+            </div>
+          {/if}
         {:else if phase === 'done'}
           <p class="sub">Iolit работает на роутере. Устройства в этой сети могут пользоваться им, даже когда компьютер выключен.</p>
         {:else if phase === 'installed' && view.error}

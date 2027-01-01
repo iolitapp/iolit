@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '../Icon.svelte';
+  import Dismiss from './Dismiss.svelte';
   import CodeTag from './CodeTag.svelte';
   import WinDivertReset from './WinDivertReset.svelte';
   import { isDriverCode, splitCode } from '../codes';
@@ -13,6 +14,7 @@
   const service = $derived(app.service);
   const activeStrategy = $derived(app.data?.strategies.find((s) => s.id === service?.strategy));
   const op = $derived(app.operation);
+  const warnings = $derived(app.visibleWarnings);
 
   /** The check button's icon turns while a check runs and finishes its
    *  current turn when the check ends, so it never jumps back. */
@@ -83,7 +85,7 @@
   <Power />
 
   <div class="home-main">
-    {#if app.running && broken.length}
+    {#if app.running && broken.length && !app.dismissed.health}
       <div class="alert warn" role="status">
         <Icon name="info" size={16} />
         <p>
@@ -95,9 +97,10 @@
         <button class="btn sm primary" disabled={app.busy} onclick={app.repairStrategy}>
           <Icon name="wand" size={16} />Починить
         </button>
+        <Dismiss onclick={() => (app.dismissed.health = true)} />
       </div>
     {/if}
-    {#if app.installed && app.appUpdate?.available}
+    {#if app.installed && app.appUpdate?.available && !app.dismissed.update}
       <div class="alert good" role="status">
         <Icon name="download" size={16} />
         <p>
@@ -111,6 +114,7 @@
         <button class="btn sm primary" disabled={app.busy || app.appUpdate.installing} onclick={app.updateApp}>
           <Icon name="refresh" size={16} />Обновить
         </button>
+        <Dismiss onclick={() => (app.dismissed.update = true)} />
       </div>
     {/if}
 
@@ -157,6 +161,7 @@
             {/if}
           </p>
           {#if isDriverCode(failure?.code)}<WinDivertReset />{/if}
+          <Dismiss onclick={() => (app.dismissed.operation = true)} />
         </div>
       {/if}
 
@@ -184,7 +189,7 @@
 
       <p class="sub check-scope">YouTube: проверяется главная страница по HTTPS. Воспроизведение видео не проверяется.</p>
 
-      {#if dnsWarning}
+      {#if dnsWarning && !app.dismissed.dns}
         <div class="alert warn dns-hint">
           <Icon name="info" size={16} />
           {#if secureDns?.supported && !secureDns.enabled}
@@ -208,6 +213,7 @@
               через HTTPS».
             </p>
           {/if}
+          <Dismiss onclick={() => (app.dismissed.dns = true)} />
         </div>
       {/if}
     </section>
@@ -253,10 +259,14 @@
       <Details />
     </details>
 
-    {#if service?.warnings.length}
+    {#if warnings.length}
       <ul class="warnings">
-        {#each service.warnings as warning}
-          <li class="alert warn"><Icon name="alert" size={16} /><p>{warning}</p></li>
+        {#each warnings as warning}
+          <li class="alert warn">
+            <Icon name="alert" size={16} />
+            <p>{warning}</p>
+            <Dismiss onclick={() => app.dismissed.warnings.push(warning)} />
+          </li>
         {/each}
       </ul>
     {/if}
