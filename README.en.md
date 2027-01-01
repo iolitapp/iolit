@@ -28,6 +28,14 @@ its own optional [local proxy](#telegram-proxy). The interface is in Russian.
   <img src="docs/assets/main-window.png" width="920" alt="Iolit home screen with the bypass switch, service checks and quick settings">
 </p>
 
+## What's new in 0.7.3
+
+- **Android, test version.** Anyone can try it: download [Iolit-0.7.3-android-test.apk](https://github.com/iolitapp/iolit/releases/download/v0.7.3/Iolit-0.7.3-android-test.apk) on your phone and install it. Android 8 or later, no root. The interface is in Russian.
+- **What it is.** Our own engine in Rust, without byedpi. It works through a local VPN inside the phone: no traffic goes to our servers. Turn off other VPNs while you use it.
+- **This is an early build.** Something may not open or may feel slow. Android TV and Discord voice are not checked. The regular version will have to be installed separately later, and this one removed.
+- **How to help.** Write to [@iolitdev](https://t.me/iolitdev) or open an issue: what opened, what did not, your provider and phone. Attach the report from the «Отправить отчёт» button.
+- **Windows, Linux and macOS.** No changes.
+
 ## What's new in 0.7.2
 
 - **Windows.** For `WD-BUSY` or `WD-DISABLED`, close other bypass apps, click «Сбросить WinDivert» in Iolit and confirm the reset. Then turn bypass back on.

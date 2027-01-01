@@ -1966,7 +1966,7 @@ dependencies = [
 
 [[package]]
 name = "iolit-mobile"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "getrandom 0.3.4",
@@ -1983,7 +1983,7 @@ dependencies = [
 
 [[package]]
 name = "iolit-router"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -2003,7 +2003,7 @@ dependencies = [
 
 [[package]]
 name = "iolitctl"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "libc",
@@ -5571,7 +5571,7 @@ dependencies = [
 
 [[package]]
 name = "zapret-core"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5599,7 +5599,7 @@ dependencies = [
 
 [[package]]
 name = "zapret-desktop"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "iolit-router",
@@ -5616,7 +5616,7 @@ dependencies = [
 
 [[package]]
 name = "zapretd"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "aes",
  "anyhow",
@@ -5642,7 +5642,7 @@ dependencies = [
 
 [[package]]
 name = "zbuild"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5821,7 +5821,7 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zsetup"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "flate2",

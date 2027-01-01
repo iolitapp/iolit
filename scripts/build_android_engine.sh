@@ -21,8 +21,14 @@ for abi; do
     up=$(echo "$low" | tr '[:lower:]' '[:upper:]')
     export "CC_$low=$bin/$clang$api-clang" "AR_$low=$bin/llvm-ar"
     export "CARGO_TARGET_${up}_LINKER=$bin/$clang$api-clang"
-    # Android 15 phones may use 16 KB memory pages.
-    export "CARGO_TARGET_${up}_RUSTFLAGS=-C link-arg=-Wl,-z,max-page-size=16384"
+    # The library is published: no folders of this computer inside it.
+    home=${CARGO_HOME:-$HOME/.cargo}
+    export "CFLAGS_$low=-ffile-prefix-map=$home=/cargo"
+    # Android 15 phones may use 16 KB memory pages. The flags are separated by
+    # the unit character, because folder names may hold spaces.
+    CARGO_ENCODED_RUSTFLAGS=$(printf '%s\037' -C link-arg=-Wl,-z,max-page-size=16384 \
+        "--remap-path-prefix=$home=/cargo" "--remap-path-prefix=$PWD=/iolit")
+    export CARGO_ENCODED_RUSTFLAGS="${CARGO_ENCODED_RUSTFLAGS%?}"
     cargo build --release --locked -p iolit-mobile --lib --bins --examples --target "$target"
     mkdir -p "$out/$abi"
     cp "${CARGO_TARGET_DIR:-target}/$target/release/libiolit_mobile.so" "$out/$abi/"
