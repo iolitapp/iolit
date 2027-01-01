@@ -9,9 +9,11 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncReadExt, AsyncWriteExt, DuplexStream},
+    task::JoinHandle,
     time::timeout,
 };
+use tokio_rustls::client::TlsStream;
 
 pub const CHECKS: [(&str, &str, &str, &str); 5] = [
     ("internet", "Интернет", "www.gstatic.com", "/generate_204"),
@@ -54,45 +56,74 @@ pub struct Reply {
     pub body: Vec<u8>,
 }
 
-/// One HTTPS request through the engine; reads at most `limit` bytes.
-pub async fn exchange(
-    engine: &Engine,
-    host: &str,
-    to: SocketAddr,
-    request: &[u8],
-    limit: usize,
-) -> io::Result<Reply> {
-    let (app, inside) = tokio::io::duplex(64 * 1024);
-    let talk = async {
+/// An HTTPS connection through the engine.
+pub struct Connection {
+    tls: TlsStream<DuplexStream>,
+    inside: JoinHandle<io::Result<()>>,
+}
+
+impl Drop for Connection {
+    fn drop(&mut self) {
+        self.inside.abort();
+    }
+}
+
+impl Connection {
+    pub async fn open(engine: &Engine, host: &str, to: SocketAddr) -> io::Result<Self> {
+        let engine = engine.shared().ok_or(io::ErrorKind::NotConnected)?;
         let name = host
             .to_owned()
             .try_into()
             .map_err(|_| io::ErrorKind::InvalidInput)?;
-        let mut tls = tokio_rustls::TlsConnector::from(Arc::new(tls_config()))
-            .connect(name, app)
-            .await?;
-        tls.write_all(request).await?;
-        let mut got = Vec::new();
-        let mut part = [0; 8192];
-        loop {
-            match tls.read(&mut part).await {
-                Ok(0) => break,
-                Ok(n) => got.extend_from_slice(&part[..n]),
-                // Many servers leave without saying goodbye.
-                Err(e) if e.kind() == io::ErrorKind::UnexpectedEof && !got.is_empty() => break,
-                Err(e) => return Err(e),
-            }
-            if got.len() >= limit || complete(&got) {
-                break;
+        let (app, inside) = tokio::io::duplex(64 * 1024);
+        // The task ends with `app`, also when the handshake is given up.
+        let inside = tokio::spawn(async move { engine.tcp(inside, to).await });
+        let connector = tokio_rustls::TlsConnector::from(Arc::new(tls_config()));
+        match connector.connect(name, app).await {
+            Ok(tls) => Ok(Self { tls, inside }),
+            Err(e) => {
+                inside.abort();
+                Err(e)
             }
         }
-        parse(&got).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))
-    };
-    tokio::select! {
-        reply = talk => reply,
-        // The engine gives up first only when the site never answered.
-        Err(e) = engine.tcp(inside, to) => Err(e),
     }
+
+    /// Reads at most `limit` bytes. `true`: the connection can be used again.
+    pub async fn ask(&mut self, request: &[u8], limit: usize) -> io::Result<(Reply, bool)> {
+        self.tls.write_all(request).await?;
+        self.tls.flush().await?;
+        let mut got = Vec::new();
+        let mut part = [0; 8192];
+        let whole = loop {
+            match self.tls.read(&mut part).await {
+                Ok(0) => break false,
+                Ok(n) => got.extend_from_slice(&part[..n]),
+                // Many servers leave without saying goodbye.
+                Err(e) if e.kind() == io::ErrorKind::UnexpectedEof && !got.is_empty() => {
+                    break false;
+                }
+                Err(e) => return Err(e),
+            }
+            if complete(&got) {
+                break true;
+            }
+            if got.len() >= limit {
+                break false;
+            }
+        };
+        let reply = parse(&got).ok_or(io::ErrorKind::InvalidData)?;
+        Ok((reply, whole))
+    }
+}
+
+/// Finds working strategies before the user opens anything: what fails here
+/// does not keep an app waiting later.
+pub async fn warm_up(engine: &Engine) {
+    let one = |(_, _, host, path)| async move {
+        let _ = timeout(Duration::from_secs(40), check(engine, host, path)).await;
+    };
+    let [_, youtube, video, ..] = CHECKS;
+    tokio::join!(one(youtube), one(video));
 }
 
 fn head(data: &[u8]) -> Option<(usize, &str)> {
@@ -141,17 +172,13 @@ async fn check(engine: &Engine, host: &str, path: &str) -> Result<(), &'static s
     let request = format!(
         "GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r\n"
     );
-    // 64 KB: some networks freeze a connection after the first 16.
-    match exchange(
-        engine,
-        host,
-        (address, 443).into(),
-        request.as_bytes(),
-        64 * 1024,
-    )
-    .await
-    {
-        Ok(reply) if reply.status < 500 => Ok(()),
+    let reply = async {
+        let mut site = Connection::open(engine, host, (address, 443).into()).await?;
+        // 64 KB: some networks freeze a connection after the first 16.
+        site.ask(request.as_bytes(), 64 * 1024).await
+    };
+    match reply.await {
+        Ok((reply, _)) if reply.status < 500 => Ok(()),
         Ok(_) => Err("ошибка на стороне сайта"),
         Err(e) if e.kind() == io::ErrorKind::InvalidData => Err("ответил не тот сайт"),
         Err(_) => Err("сайт не ответил"),

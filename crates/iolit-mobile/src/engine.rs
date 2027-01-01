@@ -9,7 +9,7 @@ use std::{
     io,
     net::{Ipv4Addr, SocketAddr},
     sync::{
-        Mutex,
+        Arc, Mutex, Weak,
         atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed},
     },
     time::{Duration, Instant},
@@ -73,6 +73,9 @@ pub struct Engine {
     dns: Mutex<Vec<Ipv4Addr>>,
     moved: tokio::sync::Notify,
     config: Config,
+    /// Open connections to the resolvers of `dns`.
+    pub resolvers: dns::Resolvers,
+    me: Weak<Engine>,
 }
 
 /// What the site answered to one try.
@@ -82,7 +85,7 @@ enum Answer {
 }
 
 impl Engine {
-    pub fn new(config: Config) -> Self {
+    pub fn new(config: Config) -> Arc<Self> {
         let states: [State; SERVICES.len()] = Default::default();
         for (service, state) in SERVICES.iter().zip(&states) {
             if let Some(i) = config
@@ -94,7 +97,7 @@ impl Engine {
                 state.proven.store(1, Relaxed);
             }
         }
-        Self {
+        Arc::new_cyclic(|me| Self {
             states,
             names: Mutex::default(),
             log: Mutex::default(),
@@ -102,7 +105,14 @@ impl Engine {
             dns: Mutex::new(config.dns.clone()),
             moved: tokio::sync::Notify::new(),
             config,
-        }
+            resolvers: dns::Resolvers::default(),
+            me: me.clone(),
+        })
+    }
+
+    /// For work that outlives the caller.
+    pub fn shared(&self) -> Option<Arc<Self>> {
+        self.me.upgrade()
     }
 
     /// Never an address or a site outside the built-in services.
@@ -152,6 +162,7 @@ impl Engine {
             *current = dns;
         }
         self.note("сеть сменилась".into());
+        self.resolvers.close();
         self.moved.notify_waiters();
     }
 
@@ -176,6 +187,11 @@ impl Engine {
             }
             names.insert(address, (service, Instant::now()));
         }
+    }
+
+    /// The address belongs to a service whose traffic is changed.
+    pub fn changes(&self, address: Ipv4Addr) -> bool {
+        self.known(address).is_some()
     }
 
     fn known(&self, address: Ipv4Addr) -> Option<usize> {

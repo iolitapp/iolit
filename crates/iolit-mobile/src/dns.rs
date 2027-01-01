@@ -1,11 +1,15 @@
 //! Name server inside the tunnel. Names of changed services go over HTTPS to
 //! a public resolver, because providers lie about them; all other names go to
 //! the network's own servers, as they would without the app.
-use crate::{engine::Engine, probe, strategy};
+use crate::{engine::Engine, probe::Connection, strategy};
 use std::{
     io,
     net::{Ipv4Addr, SocketAddr},
-    time::Duration,
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering::Relaxed},
+    },
+    time::{Duration, Instant},
 };
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
@@ -21,6 +25,8 @@ const PUBLIC: [(Ipv4Addr, &str); 2] = [
     (Ipv4Addr::new(1, 1, 1, 1), "cloudflare-dns.com"),
     (Ipv4Addr::new(8, 8, 8, 8), "dns.google"),
 ];
+/// Servers close a silent connection after a while.
+const IDLE: Duration = Duration::from_secs(60);
 
 pub struct Question {
     pub name: String,
@@ -180,29 +186,91 @@ async fn plain(engine: &Engine, query: &[u8]) -> Option<Vec<u8>> {
     None
 }
 
-async fn over_https(engine: &Engine, query: &[u8]) -> Option<Vec<u8>> {
-    for (ip, host) in PUBLIC {
-        let head = format!(
-            "POST /dns-query HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/dns-message\r\nAccept: application/dns-message\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-            query.len()
-        );
-        let request = [head.as_bytes(), query].concat();
-        let reply = Box::pin(probe::exchange(
-            engine,
-            host,
-            (ip, 443).into(),
-            &request,
-            64 * 1024,
-        ));
-        if let Ok(Ok(reply)) = timeout(Duration::from_secs(4), reply).await
-            && reply.status == 200
-            && reply.body.len() >= 12
-            && reply.body[..2] == query[..2]
-        {
-            return Some(reply.body);
+/// A new connection costs several round trips, and YouTube takes its video
+/// from names never seen before: open connections are kept for the next one.
+#[derive(Default)]
+pub struct Resolvers {
+    idle: Mutex<Vec<(usize, Instant, Connection)>>,
+    /// The one that answered last.
+    best: AtomicUsize,
+}
+
+impl Resolvers {
+    /// The network is gone and the connections with it.
+    pub fn close(&self) {
+        if let Ok(mut idle) = self.idle.lock() {
+            idle.clear();
         }
     }
-    None
+
+    fn take(&self, which: usize) -> Option<Connection> {
+        let mut idle = self.idle.lock().ok()?;
+        idle.retain(|(_, since, _)| since.elapsed() < IDLE);
+        let at = idle.iter().rposition(|(i, ..)| *i == which)?;
+        Some(idle.swap_remove(at).2)
+    }
+
+    fn put(&self, which: usize, connection: Connection) {
+        if let Ok(mut idle) = self.idle.lock()
+            && idle.len() < 8
+        {
+            idle.push((which, Instant::now(), connection));
+        }
+    }
+}
+
+async fn over_https(engine: &Engine, query: &[u8]) -> Option<Vec<u8>> {
+    let best = engine.resolvers.best.load(Relaxed) % PUBLIC.len();
+    let first = ask(engine, best, query);
+    let second = ask(engine, (best + 1) % PUBLIC.len(), query);
+    tokio::pin!(first, second);
+    // Some networks block one of them: the other starts without waiting for
+    // the end of the first.
+    if let Ok(found) = timeout(Duration::from_millis(700), &mut first).await {
+        return match found {
+            Some(found) => Some(found),
+            None => second.await,
+        };
+    }
+    tokio::select! {
+        Some(found) = &mut first => Some(found),
+        Some(found) = &mut second => Some(found),
+        else => None,
+    }
+}
+
+async fn ask(engine: &Engine, which: usize, query: &[u8]) -> Option<Vec<u8>> {
+    let (ip, host) = PUBLIC[which];
+    let head = format!(
+        "POST /dns-query HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/dns-message\r\nAccept: application/dns-message\r\nContent-Length: {}\r\n\r\n",
+        query.len()
+    );
+    let request = [head.as_bytes(), query].concat();
+    let exchange = async |mut connection: Connection| {
+        let (reply, again) = connection.ask(&request, 64 * 1024).await.ok()?;
+        let good = reply.status == 200 && reply.body.len() >= 12 && reply.body[..2] == query[..2];
+        if good && again {
+            engine.resolvers.put(which, connection);
+        }
+        good.then_some(reply.body)
+    };
+    let found = async {
+        if let Some(open) = engine.resolvers.take(which)
+            // It may have died unnoticed.
+            && let Ok(Some(found)) = timeout(Duration::from_secs(1), exchange(open)).await
+        {
+            return Some(found);
+        }
+        exchange(
+            Connection::open(engine, host, (ip, 443).into())
+                .await
+                .ok()?,
+        )
+        .await
+    };
+    let found = timeout(Duration::from_secs(5), found).await.ok()??;
+    engine.resolvers.best.store(which, Relaxed);
+    Some(found)
 }
 
 /// A question for `name`, for the app's own checks.

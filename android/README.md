@@ -5,7 +5,8 @@ A test version for phones and Android TV, Android 8 and later, without root.
 `VpnService` hands the traffic of the phone to `crates/iolit-mobile`. The
 engine opens the real connections itself and changes only the first message to
 YouTube, Discord and DNS over HTTPS. If a site does not answer, the next strategy is tried
-in a new connection before the app notices. There is no remote server.
+in a new connection before the app notices. When the bypass is
+turned on, the app asks YouTube for two small pages to find the strategy early. There is no remote server.
 
 zapret2 itself needs root on Android. Techniques that need raw packets
 (`seqovl`, `badseq`, `badsum`) are impossible here; what is left are splits,
@@ -40,7 +41,7 @@ decoys always reach the site there and the engine skips those strategies.
 
 ## Known limits
 
-- QUIC to the changed services is blocked, apps fall back to TCP.
+- QUIC to the changed services is refused, apps fall back to TCP.
 - Inside the tunnel there is IPv4 only.
 - If the process of the app is killed, Android 16 does not start the VPN
   service again, although it is sticky: the bypass stays off until it is turned

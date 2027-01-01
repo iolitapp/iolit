@@ -20,7 +20,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".test"
-            versionNameSuffix = "-test"
+            versionNameSuffix = "-test2"
         }
     }
     lint { abortOnError = true }
