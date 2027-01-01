@@ -27,4 +27,13 @@
     <string name="failed_tunnel">Android не создал подключение</string>
     <string name="channel">Работа обхода</string>
     <string name="stop">Выключить</string>
+    <string name="update_title">Вышла версия %1$s</string>
+    <string name="update_open">Откройте Iolit, чтобы обновить</string>
+    <string name="update_hint">Android может спросить разрешение на установку. Обход включится обратно сам.</string>
+    <string name="update">Обновить</string>
+    <string name="update_loading">Скачиваем… %1$d%%</string>
+    <string name="update_confirming">Устанавливаем…</string>
+    <string name="update_failed">Не удалось обновить. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="update_channel">Обновления</string>
+    <string name="updated">Iolit обновлён до %1$s</string>
 </resources>

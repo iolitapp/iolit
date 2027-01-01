@@ -39,6 +39,21 @@ adb shell sh /data/local/tmp/iolit/check_android_route.sh /data/local/tmp/iolit
 The emulator's own network answers from the computer and ignores TTL, so
 decoys always reach the site there and the engine skips those strategies.
 
+## Updates
+
+The app asks for `android-test.json` when it is opened and twice a day while
+the bypass is on, and installs the APK named there. The files lie in the
+release `app`, with mirrors in the branch `mirror-android`. Android accepts
+only an APK with the same signing key. To publish a version, after its release
+exists:
+
+```sh
+scripts/publish_android.sh Iolit-X.Y.Z-android-test.apk
+```
+
+To try an update without publishing, build with
+`-PupdateBase=http://10.0.2.2:8766/` and serve the two files from the computer.
+
 ## Known limits
 
 - QUIC to the changed services is refused, apps fall back to TCP.

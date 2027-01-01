@@ -35,6 +35,10 @@ class MainActivity : Activity() {
     private lateinit var rows: LinearLayout
     private lateinit var check: Button
     private lateinit var next: Button
+    private lateinit var news: LinearLayout
+    private lateinit var newsTitle: TextView
+    private lateinit var newsHint: TextView
+    private lateinit var update: Button
     private var checking = false
     private var checks = JSONArray()
     private val tick = object : Runnable {
@@ -57,6 +61,14 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         tick.run()
+        thread { Updater.check(this) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back from the system's question, perhaps through its settings and
+        // without an answer: the button must work again.
+        if (Updater.step == Updater.Step.CONFIRMING) Updater.cancel()
     }
 
     override fun onStop() {
@@ -78,6 +90,16 @@ class MainActivity : Activity() {
             add(title, 56)
             add(sub, 4)
             add(foot, 20)
+        }
+
+        newsTitle = label(18f, Palette.text, bold = true)
+        newsHint = label(14f, Palette.text2)
+        update = button(R.string.update, Palette.brand) { Updater.install(this); show() }
+        news = card().apply {
+            visibility = View.GONE
+            add(newsTitle)
+            add(newsHint, 6)
+            add(update, 16)
         }
 
         hint = label(14f, Palette.text2)
@@ -105,6 +127,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
             add(power)
+            add(news, 12)
             add(services, 12)
             add(wrong, 12)
         }
@@ -168,6 +191,22 @@ class MainActivity : Activity() {
         hint.setText(if (on) R.string.services_ready else R.string.services_hint)
         hint.visibility = if (checks.length() == 0) View.VISIBLE else View.GONE
         if (checks.length() == 0) rows.removeAllViews()
+        showUpdate()
+    }
+
+    private fun showUpdate() {
+        val found = Updater.found
+        news.visibility = if (found == null) View.GONE else View.VISIBLE
+        if (found == null) return
+        newsTitle.text = getString(R.string.update_title, found.version)
+        newsHint.setText(if (Updater.failed) R.string.update_failed else R.string.update_hint)
+        update.isEnabled = Updater.step == Updater.Step.IDLE
+        update.alpha = if (update.isEnabled) 1f else 0.5f
+        update.text = when (Updater.step) {
+            Updater.Step.IDLE -> getString(R.string.update)
+            Updater.Step.LOADING -> getString(R.string.update_loading, Updater.percent)
+            Updater.Step.CONFIRMING -> getString(R.string.update_confirming)
+        }
     }
 
     private fun uptime(): String {

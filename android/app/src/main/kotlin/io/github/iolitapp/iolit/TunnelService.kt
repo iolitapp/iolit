@@ -18,6 +18,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.Inet4Address
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** Keeps the tunnel open while the bypass is on. */
 class TunnelService : VpnService() {
@@ -25,9 +26,18 @@ class TunnelService : VpnService() {
     private var watcher: ConnectivityManager.NetworkCallback? = null
     private var network: Network? = null
     private var dns = ""
+    private val updates = Executors.newSingleThreadScheduledExecutor()
+
+    override fun onCreate() {
+        super.onCreate()
+        updates.scheduleWithFixedDelay(
+            { runCatching { Updater.check(this); Updater.announce(this) } }, 1, 12 * 60, TimeUnit.MINUTES,
+        )
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) {
+            wanted(this, false)
             close()
             return START_NOT_STICKY
         }
@@ -69,6 +79,7 @@ class TunnelService : VpnService() {
         }
         if (problem.isEmpty()) {
             state = State.ON
+            wanted(this, true)
             watchNetwork(connectivity)
         } else {
             error = problem
@@ -116,11 +127,15 @@ class TunnelService : VpnService() {
     }
 
     /** Another VPN took over or the user switched ours off in the settings. */
-    override fun onRevoke() = close()
+    override fun onRevoke() {
+        wanted(this, false)
+        close()
+    }
 
     override fun onDestroy() {
         close()
         work.shutdown()
+        updates.shutdownNow()
         super.onDestroy()
     }
 
@@ -157,6 +172,7 @@ class TunnelService : VpnService() {
         private const val CHANNEL = "tunnel"
         private const val PREFERENCES = "engine"
         private const val STRATEGIES = "strategies"
+        private const val WANTED = "wanted"
 
         /** The same as `MTU` in `crates/iolit-mobile/src/tun.rs`. */
         private const val MTU = 8500
@@ -165,6 +181,17 @@ class TunnelService : VpnService() {
             private set
 
         @Volatile var error: String? = null
+
+        private fun wanted(context: Context, on: Boolean) =
+            context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(WANTED, on).apply()
+
+        /** Turns the bypass on again if it was on before an update. */
+        fun resume(context: Context) {
+            val on = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(WANTED, false)
+            if (on && prepare(context) == null) {
+                context.startForegroundService(Intent(context, TunnelService::class.java))
+            }
+        }
 
         /** What works in this phone's network, for the next start. */
         fun saveStrategies(context: Context) {
