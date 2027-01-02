@@ -36,25 +36,7 @@ its own optional [local proxy](#telegram-proxy). The interface is in Russian.
 - **How to help.** Write to [@iolitdev](https://t.me/iolitdev) or open an issue: what opened, what did not, your provider and phone. Attach the report from the «Отправить отчёт» button.
 - **Windows, Linux and macOS.** No changes.
 
-## What's new in 0.7.2
-
-- **Windows.** For `WD-BUSY` or `WD-DISABLED`, close other bypass apps, click «Сбросить WinDivert» in Iolit and confirm the reset. Then turn bypass back on.
-- **Shortcuts.** Updates restore the “Iolit — остановить WinDivert” shortcut in the Start menu and on the desktop.
-- **Notifications.** Click the × on the right to dismiss check results and error messages.
-- **Links.** GitHub and Telegram are now available in Settings and next to the button for saving a report.
-
-## What's new in 0.7.1
-
-Iolit now downloads application updates, strategies and router builds from [iolitapp/iolit](https://github.com/iolitapp/iolit). If an older version cannot find the update, download the [latest installer](https://github.com/iolitapp/iolit/releases/latest) for your platform.
-
-## What's new in 0.7.0
-
-- **Router setup** is part of the desktop app. Check compatibility, install Iolit or open the control panel of an existing installation.
-- **Settings** are grouped by task. In «Оформление» (Appearance), choose the background, primary color and accent separately. The primary color changes the active bypass panel and the crystal gradient. The accent changes buttons, links and selections. You can also change the font or upload an icon.
-- **Window scaling** keeps text, buttons and icons in proportion as you enlarge the window.
-- **The new crystal** appears in the app and in the terminal. Run [`iolitctl preview`](#iolitctl) to see it animate.
-
-Check the [releases page](https://github.com/iolitapp/iolit/releases) for available versions and platforms.
+For changes in earlier versions, see the [releases page](https://github.com/iolitapp/iolit/releases).
 
 ## Install on Windows
 
