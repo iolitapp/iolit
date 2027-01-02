@@ -4,7 +4,7 @@
 
 # Iolit
 
-**For one computer or your home network**
+**For your computer, phone and home network**
 
 [**Download**](https://github.com/iolitapp/iolit/releases/latest) · [Routers and TV](#routers-and-tvs) · [Terminal](#iolitctl) · [Help](#troubleshooting)
 
@@ -13,16 +13,22 @@
 </div>
 
 Iolit helps you reach YouTube and Discord when your provider restricts access.
-It tests connections and selects a packet processing strategy on your computer
-or router. Traffic goes directly to the sites you visit. Telegram Desktop has
-its own optional [local proxy](#telegram-proxy). The interface is in Russian.
+It selects a strategy and processes traffic on your computer, phone or router. The interface is in Russian.
+
+> [!WARNING]
+> **IMPORTANT. Iolit does not change your public IP address or bypass regional restrictions imposed by a service.** If Gemini says it’s unavailable in your country, switching strategies won’t help.
+>
+> **Telegram Desktop.** Enable the [Telegram proxy](#telegram-proxy) separately under «Настройки» → «Прокси для Telegram» in Iolit. Click «Открыть в Telegram» and confirm the connection in Telegram.
+>
+> **Android.** The VPN icon appears because Iolit processes traffic locally on your phone. The 0.7.3 test build does not include the Telegram proxy.
 
 | Where you need Iolit | Start here |
 | --- | --- |
 | Windows 10 or 11 | [Windows installer](#install-on-windows) |
 | Linux x86_64 | [DEB, RPM, archive, AppImage or Nix](#install-on-linux-x86_64) |
 | Apple Silicon Mac | [macOS 13 or later](#macos), experimental |
-| Phones, TVs and other devices at home | [Router tab](#routers-and-tvs) for OpenWrt and experimental Entware installs |
+| Android 8 or later | [Android test build](https://github.com/iolitapp/iolit/releases/latest) |
+| TVs and other devices at home | [Router tab](#routers-and-tvs) for OpenWrt and experimental Entware installs |
 
 <p align="center">
   <img src="docs/assets/main-window.png" width="920" alt="Iolit home screen with the bypass switch, service checks and quick settings">
